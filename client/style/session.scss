@@ -122,6 +122,13 @@
         }
     }
 
+    &__takes {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 4px 12px;
+    }
+
     // Every set is done: dimmed until one is undone
     &--finished {
         .line__head,

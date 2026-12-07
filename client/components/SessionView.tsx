@@ -295,6 +295,11 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
             });
     };
 
+    // The heaviest weight of a set that counts for records (normal and drop sets, as in the stats), for all sets that are not done
+    const takeOverRecord = (logged: iSet[], weight: number) => {
+        logged.filter((row) => !row.disabled && !row.done).forEach((row) => sets.patch(row.id, { weight }));
+    };
+
     const toggleDone = () => {
         data.sessions.patch(session.id, { status: session.status === 'done' ? 'planned' : 'done' });
     };
@@ -380,9 +385,15 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                             const lastSets = previous?.sets ?? [];
                             // An exercise that was trained with weights before has weights, whatever its flag says
                             const weighted = Boolean(exercise?.weighted) || lastSets.some((row) => row.weight);
-                            const takeable = logged
-                                .filter((set) => !set.disabled)
-                                .some((set, position) => !set.done && lastSets[position]?.weight);
+                            const openSets = logged.filter((set) => !set.disabled && !set.done);
+                            const takeable = openSets.some((_, position) => lastSets[position]?.weight);
+                            const record = Math.max(
+                                0,
+                                ...(trained.get(chosen.exercise) ?? [])
+                                    .flatMap((run) => run.sets)
+                                    .filter((row) => !row.kind || row.kind === 'DS')
+                                    .map((row) => row.weight ?? 0),
+                            );
                             const prefix = block.lines.length > 1 ? LETTERS[lineIndex] : '';
                             const current = training && logged.some(isRunning);
                             // Every set is done: nothing of the exercise changes until a set is undone
@@ -446,15 +457,26 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                     {previous && (
                                         <div className='line__last'>
                                             <span>Last trained {shortDate(previous.date)}</span>
-                                            {weighted && takeable && (
-                                                <button
-                                                    className='link'
-                                                    title='The kg of the last time, set by set'
-                                                    onClick={() => takeOverWeights(logged, lastSets)}
-                                                >
-                                                    Take over kg
-                                                </button>
-                                            )}
+                                            <span className='line__takes'>
+                                                {weighted && record > 0 && openSets.length > 0 && (
+                                                    <button
+                                                        className='link'
+                                                        title={`${record} kg, the heaviest set so far, for all sets that are not done`}
+                                                        onClick={() => takeOverRecord(logged, record)}
+                                                    >
+                                                        Take over PR
+                                                    </button>
+                                                )}
+                                                {weighted && takeable && (
+                                                    <button
+                                                        className='link'
+                                                        title='The kg of the last time, set by set'
+                                                        onClick={() => takeOverWeights(logged, lastSets)}
+                                                    >
+                                                        Take over last trained
+                                                    </button>
+                                                )}
+                                            </span>
                                         </div>
                                     )}
 
