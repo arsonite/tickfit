@@ -25,6 +25,8 @@ import { useNow } from '@/hooks/useNow';
 // Utility
 import { clock, hasOpenRest, isRunning, justNow } from '@/tools/training';
 
+import { useFlag } from '@/hooks/useRoute';
+
 import { Icon } from '@/components/Icon';
 
 // Types
@@ -70,6 +72,8 @@ export const TrainBar = ({
     vibrate,
 }: iTrainBarProps) => {
     const now = useNow(true);
+    // The timer as a screen of its own (in the address, so a reload keeps it)
+    const [full, setFull] = useFlag('timer');
     const workout = data.workoutById.get(session.workout);
     const target = (workout?.rest_seconds || defaultRest) * 1000;
     const mine = data.sets.rows.filter((set) => set.session === session.id);
@@ -83,6 +87,17 @@ export const TrainBar = ({
     const elapsed = resting ? now - (resting.rest_started_at ?? now) : 0;
     const over = Boolean(resting && target && elapsed > target);
     const due = Boolean(autoStart && resting && target && next && elapsed >= target);
+
+    // The round is over and the lifter picks the next exercise: the full screen timer has done its job. Only the moment
+    // it happens closes it, so it can be opened again.
+    const picking = !running && !next;
+    const wasPicking = useRef(picking);
+    useEffect(() => {
+        if (picking && !wasPicking.current && full) {
+            setFull(false);
+        }
+        wasPicking.current = picking;
+    }, [full, picking, setFull]);
 
     // A short buzz when the rest is used up, once per rest
     const buzzed = useRef<string | null>(null);
@@ -123,7 +138,7 @@ export const TrainBar = ({
 
     return (
         <div
-            className={`trainbar ${running ? 'trainbar--set' : resting ? `trainbar--rest ${over ? 'trainbar--over' : ''}` : ''}`}
+            className={`trainbar ${full ? 'trainbar--full' : ''} ${running ? 'trainbar--set' : resting ? `trainbar--rest ${over ? 'trainbar--over' : ''}` : ''}`}
         >
             <div className='trainbar__top'>
                 <span className='trainbar__clock' title='Training time'>
@@ -138,6 +153,14 @@ export const TrainBar = ({
                             ? 'Pick the next exercise below'
                             : 'Nothing open anymore, finish the workout'}
                 </span>
+                <button
+                    className='trainbar__size'
+                    title={full ? 'Back to the page' : 'Timer on the whole screen'}
+                    aria-label={full ? 'Back to the page' : 'Timer on the whole screen'}
+                    onClick={() => setFull(!full)}
+                >
+                    <Icon name={full ? 'collapse' : 'expand'} size={20} />
+                </button>
             </div>
 
             <div className='trainbar__row'>
