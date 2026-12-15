@@ -14,7 +14,7 @@
 
 # Third-party imports
 from teatype.db.hsdb.core import HSDBAttribute, HSDBModel, HSDBRawFile
-from teatype.db.hsdb.core.HSDBRawFileType import image_png
+from teatype.db.hsdb.core.HSDBRawFileType import image_jpeg, image_png
 
 # One movement, e.g. "Dumbbell Preacher Curl"
 class Exercise(HSDBModel):
@@ -23,7 +23,7 @@ class Exercise(HSDBModel):
     category      = HSDBAttribute(str, description='Free text the exercises are filtered by, e.g. "pull"')
     distance_unit = HSDBAttribute(str, description='Distance is entered in meters or km, it is kept in km')
     distanced     = HSDBAttribute(bool, description='A set also has a distance')
-    image         = HSDBRawFile(image_png, description='Picture of the exercise')
+    image         = HSDBRawFile(image_jpeg, image_png, description='Picture of the exercise')
     name          = HSDBAttribute(str, required=True)
     notes         = HSDBAttribute(str, description='Machine settings and cues, e.g. "Rack: 4"')
     time_unit     = HSDBAttribute(str, description='Time is entered in minutes or seconds, it is kept in seconds')
