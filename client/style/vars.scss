@@ -135,4 +135,15 @@ body {
     #root {
         height: 100vh;
     }
+
+    // The fixed body is sized in viewport units too, not by its insets
+    body {
+        top: 0;
+        left: 0;
+        width: 100vw;
+    }
+
+    #root {
+        width: 100%;
+    }
 }
