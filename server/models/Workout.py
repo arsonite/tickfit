@@ -17,6 +17,7 @@ from teatype.db.hsdb.core import HSDBAttribute, HSDBModel
 
 # A training day, e.g. "Full Body A1" or "Rest"
 class Workout(HSDBModel):
+    user_id = HSDBAttribute(str, required=True, description='The user the entry belongs to, set by the server (homepie user id)')
     rev          = HSDBAttribute(int, description='Save timestamp (ms) of the last write by a client, set by the sync')
     archived     = HSDBAttribute(bool, description='An older version, kept for the logs that were made with it')
     family       = HSDBAttribute(str, description='Id of the first version, all versions of a workout share it')

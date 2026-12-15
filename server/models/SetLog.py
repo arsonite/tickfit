@@ -21,6 +21,7 @@ from .SessionExercise import SessionExercise
 
 # One set
 class SetLog(HSDBModel):
+    user_id = HSDBAttribute(str, required=True, description='The user the entry belongs to, set by the server (homepie user id)')
     rev              = HSDBAttribute(int, description='Save timestamp (ms) of the last write by a client, set by the sync')
     disabled         = HSDBAttribute(bool, description='Not done on purpose, shown as X')
     distance         = HSDBAttribute(float, description='km, for an exercise that counts the distance')

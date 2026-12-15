@@ -21,6 +21,7 @@ from .Workout import Workout
 
 # Which workout a day of the plan holds
 class PlanDay(HSDBModel):
+    user_id = HSDBAttribute(str, required=True, description='The user the entry belongs to, set by the server (homepie user id)')
     rev      = HSDBAttribute(int, description='Save timestamp (ms) of the last write by a client, set by the sync')
     plan     = HSDBRelation.ManyToOne(Plan, required=True)
     position = HSDBAttribute(int, required=True)
