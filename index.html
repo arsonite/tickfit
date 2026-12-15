@@ -27,19 +27,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="tickfit" />
-        <meta name="browsermode" content="application" />
-        <meta name="full-screen" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="msapplication-navbutton-color" content="#0a0a0b" />
         <meta name="theme-color" content="#0a0a0b" />
-        <meta
-            name="viewport"
-            content="width=device-width,
-                     initial-scale=1.0,
-                     maximum-scale=1.0,
-                     user-scalable=no,
-                     viewport-fit=cover"
-        />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 
         <title>tickfit</title>
 
@@ -69,52 +59,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
     <body>
         <div id="root"></div>
-        <!-- TEMPORARY viewport readout, remove again -->
-        <script>
-            (function () {
-                var box = document.createElement('pre');
-                box.style.cssText =
-                    'position:fixed;top:64px;left:8px;z-index:2147483647;margin:0;padding:6px 8px;font:11px/1.35 monospace;color:#0f0;background:rgba(0,0,0,.85);border:1px solid #0f0;pointer-events:none;white-space:pre';
-                var probe = document.createElement('div');
-                probe.style.cssText = 'position:fixed;top:0;left:0;width:0;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
-                var lvh = document.createElement('div');
-                lvh.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden';
-                var vh = document.createElement('div');
-                vh.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;visibility:hidden';
-                var fix = document.createElement('div');
-                fix.style.cssText = 'position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden';
-                function r(sel) {
-                    var e = document.querySelector(sel);
-                    return e ? Math.round(e.getBoundingClientRect().bottom) : '-';
-                }
-                function tick() {
-                    if (!box.parentNode) {
-                        document.body.appendChild(box);
-                        document.body.appendChild(probe);
-                        document.body.appendChild(lvh);
-                        document.body.appendChild(vh);
-                        document.body.appendChild(fix);
-                    }
-                    var v = window.visualViewport;
-                    box.textContent = [
-                        'inner ' + innerWidth + 'x' + innerHeight + '  outer ' + outerHeight,
-                        'screen ' + screen.width + 'x' + screen.height + '  avail ' + screen.availHeight,
-                        'client ' + document.documentElement.clientHeight,
-                        'vv ' + (v ? Math.round(v.height) + ' top ' + Math.round(v.offsetTop) : '-'),
-                        '100vh ' + vh.offsetHeight + '  100lvh ' + lvh.offsetHeight,
-                        'fixed t0 b0 ' + fix.offsetHeight,
-                        'safe top/bot ' + probe.offsetHeight + ' (sum)',
-                        'bottoms html ' + r('html') + ' body ' + r('body') + ' root ' + r('#root'),
-                        'app ' + r('.app') + ' main ' + r('main') + ' rail ' + r('.tea-rail'),
-                        'standalone ' + navigator.standalone + ' dm ' + matchMedia('(display-mode: standalone)').matches,
-                        'scrollY ' + scrollY,
-                    ].join('\n');
-                }
-                setInterval(tick, 500);
-                addEventListener('resize', tick);
-                tick();
-            })();
-        </script>
         <script type="module" src="/index.tsx"></script>
     </body>
 </html>
