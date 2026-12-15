@@ -18,7 +18,6 @@ from teatype.db.hsdb.core.HSDBRawFileType import image_png
 
 # One movement, e.g. "Dumbbell Preacher Curl"
 class Exercise(HSDBModel):
-    user_id = HSDBAttribute(str, required=True, description='The user the entry belongs to, set by the server (homepie user id)')
     rev           = HSDBAttribute(int, description='Save timestamp (ms) of the last write by a client, set by the sync')
     archived      = HSDBAttribute(bool, description='Put away: kept for what was logged with it, not offered for new workout lines')
     category      = HSDBAttribute(str, description='Free text the exercises are filtered by, e.g. "pull"')

@@ -21,7 +21,6 @@ from .Workout import Workout
 
 # One line of a workout: an exercise with its target. An alternative is a line of its own that points to the main one.
 class WorkoutExercise(HSDBModel):
-    user_id = HSDBAttribute(str, required=True, description='The user the entry belongs to, set by the server (homepie user id)')
     rev       = HSDBAttribute(int, description='Save timestamp (ms) of the last write by a client, set by the sync')
     exercise  = HSDBRelation.ManyToOne(Exercise, required=True)
     notes     = HSDBAttribute(str, description='Notes of this workout, e.g. "*Includes drop sets"')

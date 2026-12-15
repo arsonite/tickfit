@@ -17,7 +17,6 @@ from teatype.db.hsdb.core import HSDBAttribute, HSDBModel
 
 # A weekly plan: the days run in a cycle of position 0, 1, 2, ...
 class Plan(HSDBModel):
-    user_id = HSDBAttribute(str, required=True, description='The user the entry belongs to, set by the server (homepie user id)')
     rev    = HSDBAttribute(int, description='Save timestamp (ms) of the last write by a client, set by the sync')
     active = HSDBAttribute(bool, description='The plan can be put on a week')
     archived = HSDBAttribute(bool, description='Put away: kept for the stats, not active and not offered anywhere')

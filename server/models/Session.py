@@ -20,7 +20,6 @@ from .Workout import Workout
 
 # A workout on a date, the dates move when days are missed or shifted
 class Session(HSDBModel):
-    user_id = HSDBAttribute(str, required=True, description='The user the entry belongs to, set by the server (homepie user id)')
     rev         = HSDBAttribute(int, description='Save timestamp (ms) of the last write by a client, set by the sync')
     date        = HSDBAttribute(str, required=True, indexed=True, description='YYYY-MM-DD')
     finished_at = HSDBAttribute(int, description='Unix time (ms) the training was finished, 0 = not')
