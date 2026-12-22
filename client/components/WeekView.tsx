@@ -101,6 +101,20 @@ export const WeekView = ({ data, onNavigate, onOpen, showLastWeek }: iWeekViewPr
         }
     };
 
+    const clearable = days.map(sessionOn).filter((session): session is iSession => Boolean(session) && !isTrained(session));
+    const kept = days.filter((date) => isTrained(sessionOn(date))).length;
+    const clear = async () => {
+        const ok = await confirm({
+            title: 'Clear week',
+            message: `Remove ${clearable.length === 1 ? 'the 1 day' : `the ${clearable.length} days`} of KW ${week.week} that ${clearable.length === 1 ? 'was' : 'were'} not trained yet?${kept ? ` The ${kept} trained ${kept === 1 ? 'day stays' : 'days stay'}.` : ''}`,
+            confirmText: 'Clear',
+            variant: 'danger',
+        });
+        if (ok) {
+            data.removeSessions(clearable.map((session) => session.id));
+        }
+    };
+
     const planOptions = data.activePlans.map((row) => ({
         label: row.id === data.defaultPlan?.id ? `${row.name} (default)` : row.name,
         value: row.id,
@@ -147,6 +161,9 @@ export const WeekView = ({ data, onNavigate, onOpen, showLastWeek }: iWeekViewPr
                         </TeaButton>
                         <TeaButton size='small' disabled={!free} onClick={() => data.fillRestDays(monday)}>
                             Fill with rest days
+                        </TeaButton>
+                        <TeaButton size='small' disabled={!clearable.length} onClick={() => void clear()}>
+                            Clear week
                         </TeaButton>
                     </div>
                     <div className='week__step'>

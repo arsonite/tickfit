@@ -302,6 +302,11 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
 
+    // A field has a bottom margin unless it is the last of its parent: without this the last field of a row sits lower than the others
+    .tea-input-group {
+        margin-bottom: 0;
+    }
+
     &__row {
         display: flex;
         align-items: flex-end;
@@ -309,8 +314,13 @@
         gap: 8px;
 
         &--alt {
-            align-items: center;
             padding-left: 20px;
+
+            // The fields have a label above them, the word and the button stand next to the field
+            > .muted,
+            > .mini {
+                margin-bottom: 5px;
+            }
         }
 
         &--tools {
@@ -340,6 +350,25 @@
     }
 
     &__num {
-        width: 76px;
+        width: 88px;
+
+        .tea-input-group__label {
+            white-space: nowrap;
+        }
+    }
+
+    // The notes of the exercise, the same in every workout that uses it
+    &__hint {
+        margin: 0;
+
+        color: var(--text-tertiary);
+        font-size: 12px;
+        white-space: pre-wrap;
+    }
+}
+
+@media (pointer: coarse) {
+    .slot__row--alt > .mini {
+        margin-bottom: 0;
     }
 }

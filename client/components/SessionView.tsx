@@ -513,12 +513,12 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                                         )}
                                                         {(!exercise || exercise.unit === 'reps') && (
                                                             <label>
+                                                                <span className='set__cap'>reps</span>
                                                                 <input
                                                                     type='number'
                                                                     inputMode='decimal'
                                                                     min={0}
                                                                     value={set.value || ''}
-                                                                    placeholder='reps'
                                                                     onChange={(event) =>
                                                                         sets.patch(set.id, {
                                                                             value: number(event.target.value),
@@ -529,13 +529,13 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                                         )}
                                                         {exercise?.timed && (
                                                             <label>
+                                                                <span className='set__cap'>{UNIT_LABEL[timeUnit(exercise)]}</span>
                                                                 <input
                                                                     type='number'
                                                                     inputMode='decimal'
                                                                     min={0}
                                                                     step='any'
                                                                     value={timeShown(set.seconds, exercise) || ''}
-                                                                    placeholder={UNIT_LABEL[timeUnit(exercise)]}
                                                                     onChange={(event) =>
                                                                         sets.patch(set.id, {
                                                                             seconds: timeStored(
@@ -549,13 +549,13 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                                         )}
                                                         {exercise?.distanced && (
                                                             <label>
+                                                                <span className='set__cap'>{UNIT_LABEL[distanceUnit(exercise)]}</span>
                                                                 <input
                                                                     type='number'
                                                                     inputMode='decimal'
                                                                     min={0}
                                                                     step='any'
                                                                     value={distanceShown(set.distance, exercise) || ''}
-                                                                    placeholder={UNIT_LABEL[distanceUnit(exercise)]}
                                                                     onChange={(event) =>
                                                                         sets.patch(set.id, {
                                                                             distance: distanceStored(
@@ -570,13 +570,13 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                                         {weighted && (
                                                             <>
                                                                 <label>
+                                                                    <span className='set__cap'>kg</span>
                                                                     <input
                                                                         type='number'
                                                                         inputMode='decimal'
                                                                         min={0}
                                                                         step='any'
                                                                         value={set.weight || ''}
-                                                                        placeholder='kg'
                                                                         onChange={(event) =>
                                                                             sets.patch(set.id, {
                                                                                 weight: number(event.target.value),

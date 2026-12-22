@@ -15,6 +15,8 @@
 """Shared by the import scripts: the HSDB HTTP client, the aliases and the week documents."""
 
 # System imports
+import hashlib
+import hmac
 import json
 import os
 import time
@@ -25,6 +27,25 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ALIASES = HERE / 'aliases.json'
 DEFAULT_URL = os.environ.get('TICKFIT_URL', f"http://127.0.0.1:{os.environ.get('TICKFIT_PORT', '8767')}")
+
+
+KEY_FILE = os.environ.get('HOMEPIE_ASSERTION_KEY_FILE', '/var/lib/homepie/secrets/assertion.key')
+USERS_FILE = Path(os.environ.get('HOMEPIE_DATA_PATH', '/var/lib/homepie')) / 'users.json'
+
+
+def assertion() -> dict:
+    """The header that tells the server whose data the script works on, signed with the key of homepie like its auth server does
+    (v1.<user id>.<expires at>.<hmac sha256>). The user is TICKFIT_USER_ID, or the legacy owner of homepie, the one who had the app
+    before there were users. No readable key (a server without tenancy): no header."""
+    try:
+        key = Path(KEY_FILE).read_bytes().strip()
+        user = os.environ.get('TICKFIT_USER_ID') or json.loads(USERS_FILE.read_text('utf-8')).get('legacy_owner')
+    except (OSError, ValueError):
+        return {}
+    if not key or not user:
+        return {}
+    payload = f'v1.{user}.{int(time.time()) + 60}'
+    return {'X-Homepie-Assertion': f'{payload}.{hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()}'}
 
 
 def now_ms() -> int:
@@ -59,7 +80,7 @@ class Api:
 
     def request(self, method: str, path: str, body=None):
         data = None if body is None else json.dumps(body).encode()
-        request = urllib.request.Request(f'{self.url}/hsdb{path}', data=data, method=method, headers={'Content-Type': 'application/json'})
+        request = urllib.request.Request(f'{self.url}/hsdb{path}', data=data, method=method, headers={'Content-Type': 'application/json', **assertion()})
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
                 return json.loads(response.read() or 'null')

@@ -261,7 +261,7 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                     />
                     <TeaInput
                         className='slot__num'
-                        label='From'
+                        label='Reps from'
                         type='number'
                         min={0}
                         value={main.rep_min || ''}
@@ -269,7 +269,7 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                     />
                     <TeaInput
                         className='slot__num'
-                        label='To'
+                        label='Reps to'
                         type='number'
                         min={0}
                         value={main.rep_max || ''}
@@ -277,6 +277,11 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                     />
                 </div>
             </div>
+            {data.exerciseById.get(main.exercise)?.notes && (
+                <p className='slot__hint' title='Notes of the exercise, edited in Exercises'>
+                    {data.exerciseById.get(main.exercise)?.notes}
+                </p>
+            )}
             <div className='slot__row slot__row--tools'>
                 <TeaInput
                     className='grow'
@@ -318,17 +323,17 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                     <div className='slot__nums'>
                         <TeaInput
                             className='slot__num'
+                            label='Reps from'
                             type='number'
                             min={0}
-                            placeholder='From'
                             value={alternative.rep_min || ''}
                             onChange={(event) => editSlot(alternative.id, { rep_min: number(event.target.value) })}
                         />
                         <TeaInput
                             className='slot__num'
+                            label='Reps to'
                             type='number'
                             min={0}
-                            placeholder='To'
                             value={alternative.rep_max || ''}
                             onChange={(event) => editSlot(alternative.id, { rep_max: number(event.target.value) })}
                         />

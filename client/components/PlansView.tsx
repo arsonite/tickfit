@@ -36,11 +36,14 @@ export const PlansView = ({ data }: iPlansViewProps) => {
     const confirm = useConfirm();
     const [selected, setSelected] = useSelected();
     const [showArchived, setShowArchived] = useFlag('archived');
+    const [showInactive, setShowInactive] = useFlag('inactive');
     const [search, setSearch] = useParam('q');
 
     const plans = [...data.planList].sort(
         (a, b) => Number(Boolean(b.active)) - Number(Boolean(a.active)) || a.name.localeCompare(b.name),
     );
+    const activePlans = plans.filter((row) => row.active);
+    const inactivePlans = plans.filter((row) => !row.active);
     // Put away: kept for the stats and for the weeks they were used in, shown read-only
     const archivedAll = data.plans.rows.filter((row) => row.archived);
     const archived = archivedAll
@@ -106,25 +109,41 @@ export const PlansView = ({ data }: iPlansViewProps) => {
         <div className='page page--split'>
             <aside className='list'>
                 <header className='page__head'>
-                    <h1>Plans</h1>
+                    <h1>Weekly plans</h1>
                     <TeaButton size='small' theme='filled' onClick={() => void create()}>
                         New
                     </TeaButton>
                 </header>
-                {plans.map((row) => (
+                {activePlans.map((row) => (
                     <button
                         key={row.id}
-                        className={`list__item ${row.active ? '' : 'list__item--off'} ${row.id === plan?.id ? 'list__item--on' : ''}`}
+                        className={`list__item ${row.id === plan?.id ? 'list__item--on' : ''}`}
                         onClick={() => setSelected(row.id)}
                     >
                         {row.name}
-                        {row.active && (
-                            <span className='badge badge--done'>
-                                {row.id === data.defaultPlan?.id ? 'Default' : 'Active'}
-                            </span>
-                        )}
+                        <span className='badge badge--done'>
+                            {row.id === data.defaultPlan?.id ? 'Default' : 'Active'}
+                        </span>
                     </button>
                 ))}
+                {inactivePlans.length > 0 && (
+                    <>
+                        <button className='list__toggle' onClick={() => setShowInactive(!showInactive)}>
+                            <Icon name={showInactive ? 'chevron-down' : 'chevron-right'} /> Inactive (
+                            {inactivePlans.length})
+                        </button>
+                        {showInactive &&
+                            inactivePlans.map((row) => (
+                                <button
+                                    key={row.id}
+                                    className={`list__item list__item--off ${row.id === plan?.id ? 'list__item--on' : ''}`}
+                                    onClick={() => setSelected(row.id)}
+                                >
+                                    {row.name}
+                                </button>
+                            ))}
+                    </>
+                )}
                 {data.planDuplicates.length > 0 && (
                     <TeaButton size='small' onClick={data.removePlanDuplicates}>
                         Remove {data.planDuplicates.length} duplicate{data.planDuplicates.length === 1 ? '' : 's'}

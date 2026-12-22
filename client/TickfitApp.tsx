@@ -44,15 +44,15 @@ import { useWakeLock } from '@/hooks/useWakeLock';
 // Utility
 import { localStore } from '@/sync';
 
-type tView = 'exercises' | 'plans' | 'stats' | 'week' | 'workouts';
+type tView = 'exercises' | 'plans' | 'stats' | 'training' | 'workouts';
 
 const SIDEBAR_KEY = 'tickfit-sidebar';
 
 const NAV: { id: tView; label: string }[] = [
-    { id: 'week', label: 'Week' },
+    { id: 'training', label: 'Training' },
+    { id: 'plans', label: 'Weekly plans' },
     { id: 'workouts', label: 'Workouts' },
     { id: 'exercises', label: 'Exercises' },
-    { id: 'plans', label: 'Plans' },
     { id: 'stats', label: 'Statistics' },
 ];
 
@@ -65,7 +65,7 @@ const Tickfit = ({ stored }: { stored: tStored }) => {
     const head = route.path[0];
     const settingsOpen = head === 'settings';
     const sessionId = head === 'day' ? (route.path[1] ?? null) : null; // The day that is open, over the week
-    const view: tView = NAV.find((item) => item.id === head)?.id ?? 'week';
+    const view: tView = NAV.find((item) => item.id === head)?.id ?? 'training';
     const week = route.params.get('w') ?? undefined;
     const [pinned, setPinned] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'closed');
     const [sheet, setSheet] = useState(false);
@@ -93,7 +93,7 @@ const Tickfit = ({ stored }: { stored: tStored }) => {
 
     // The day goes with the week it was opened from, so the way back is the same week
     const openDay = (id: string) => route.go(['day', id], { w: week });
-    const closeDay = () => route.go(['week'], { w: week });
+    const closeDay = () => route.go(['training'], { w: week });
 
     const openSettings = () => {
         route.go(['settings'], { from: route.path.join('/') });
@@ -101,7 +101,7 @@ const Tickfit = ({ stored }: { stored: tStored }) => {
     };
     const closeSettings = useCallback(() => {
         const from = new URLSearchParams(window.location.hash.split('?')[1]).get('from');
-        navigate(from ? from.split('/') : ['week']);
+        navigate(from ? from.split('/') : ['training']);
     }, []);
 
     // Hidden, the sidebar comes in by a swipe from the left edge
@@ -151,17 +151,17 @@ const Tickfit = ({ stored }: { stored: tStored }) => {
             </TeaSidebar>
 
             <main>
-                {!settingsOpen && !(view === 'week' && sessionId) && (
+                {!settingsOpen && !(view === 'training' && sessionId) && (
                     <TrainBanner data={data} onOpen={openDay} />
                 )}
                 {data.load === 'loading' && !settingsOpen && <div className='empty'>Loading…</div>}
                 {settingsOpen && <SettingsView data={data} settings={settings} toast={toast} onApply={apply} onChange={change} onClose={closeSettings} />}
                 {data.load === 'ready' && !settingsOpen && (
                     <>
-                        {view === 'week' && sessionId && (
+                        {view === 'training' && sessionId && (
                             <SessionView key={sessionId} data={data} autoStart={settings.autoStart} defaultRest={settings.defaultRest} sessionId={sessionId} vibrate={settings.vibrate} onBack={closeDay} />
                         )}
-                        {view === 'week' && !sessionId && <WeekView data={data} showLastWeek={settings.showLastWeek} onNavigate={go} onOpen={openDay} />}
+                        {view === 'training' && !sessionId && <WeekView data={data} showLastWeek={settings.showLastWeek} onNavigate={go} onOpen={openDay} />}
                         {view === 'exercises' && <ExercisesView data={data} />}
                         {view === 'workouts' && <WorkoutsView data={data} />}
                         {view === 'plans' && <PlansView data={data} />}

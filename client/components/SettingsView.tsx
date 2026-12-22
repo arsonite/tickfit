@@ -278,7 +278,7 @@ export const SettingsView = ({ data, onApply, onChange, onClose, settings, toast
         },
         {
             id: 'week',
-            label: 'Week',
+            label: 'Training',
             icon: <TableIcon />,
             description: 'The calendar.',
             groups: [
