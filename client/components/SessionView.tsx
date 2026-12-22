@@ -313,7 +313,7 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
             <header className='session__head'>
                 <button className='back' onClick={onBack}>
                     <Icon name='chevron-left' />
-                    <span>Week</span>
+                    <span>Training</span>
                 </button>
 
                 <h1>{workout?.name ?? 'Workout'}</h1>
@@ -421,14 +421,6 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                                 {UNIT_LABEL[exercise ? mainUnit(exercise) : 'reps']}
                                             </span>
                                             {chosen.notes && <span className='muted'>{chosen.notes}</span>}
-                                            {exercise && (
-                                                <Note
-                                                    label='Notes of the exercise, kept for the next time'
-                                                    placeholder='Note, e.g. seat height 4'
-                                                    value={exercise.notes ?? ''}
-                                                    onSave={(notes) => data.exercises.patch(exercise.id, { notes })}
-                                                />
-                                            )}
                                         </div>
                                     </div>
 
@@ -720,12 +712,14 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                         </button>
                                     </div>
 
-                                    <Note
-                                        label='Comment of the day'
-                                        placeholder='Comment, e.g. rack spot'
-                                        value={entry.notes ?? ''}
-                                        onSave={(notes) => entries.patch(entry.id, { notes })}
-                                    />
+                                    {exercise && (
+                                        <Note
+                                            label='Notes of the exercise, kept for the next time'
+                                            placeholder='Note, e.g. rack spot, seat height 4'
+                                            value={exercise.notes ?? ''}
+                                            onSave={(notes) => data.exercises.patch(exercise.id, { notes })}
+                                        />
+                                    )}
                                 </section>
                             );
                         })}
