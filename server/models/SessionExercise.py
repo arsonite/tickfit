@@ -25,6 +25,6 @@ class SessionExercise(HSDBModel):
     # The id of a WorkoutExercise (the slot itself or an alternative of it). Not a relation: HSDB indexes relations per pair of
     # models, so a second one to WorkoutExercise next to slot overwrites it on create and on restore
     chosen  = HSDBAttribute(str, description='Id of the chosen WorkoutExercise, the slot or one of its alternatives')
-    notes   = HSDBAttribute(str, description='Comment of this day, e.g. the rack spot')
+    notes   = HSDBAttribute(str, description='Comment of this day, only history: the notes of the exercise are shown now')
     session = HSDBRelation.ManyToOne(Session, required=True)
     slot    = HSDBRelation.ManyToOne(WorkoutExercise, required=True)

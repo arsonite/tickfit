@@ -133,7 +133,7 @@ The parser warns about sheets it had to place on another day (a sheet whose name
 
 ## Migrations
 
-Changes of the models in `server/models` are applied to existing data by the files in `migrations/`, named `<number>_<name>.py`, each with one `HSDBMigration` subclass. They run on server start, once each. Set `HSDB_MIGRATIONS_COLD_MODE=true` to try them without writing anything. `0009_merge_duplicate_exercises` merges exercises with the same name (per user), keeps the one used most and repoints the workout lines. See the HSDB README of teatype for the hooks.
+Changes of the models in `server/models` are applied to existing data by the files in `migrations/`, named `<number>_<name>.py`, each with one `HSDBMigration` subclass. They run on server start, once each. Set `HSDB_MIGRATIONS_COLD_MODE=true` to try them without writing anything. `0009_merge_duplicate_exercises` merges exercises with the same name (per user), keeps the one used most and repoints the workout lines. `0010_exercise_notes_and_types` turns the latest comment of a day into the notes of its exercise and types the exercises (push, pull, legs, abs, cardio); `0011_exercise_rev` gives the exercises a new rev, because the sync only pulls rows with a newer one (a migration that changes rows should do the same). See the HSDB README of teatype for the hooks.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

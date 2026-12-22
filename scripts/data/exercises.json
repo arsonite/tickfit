@@ -17,7 +17,7 @@
         "name": "Frontal Planks",
         "unit": "seconds",
         "weighted": true,
-        "category": "core"
+        "category": "abs"
     },
     { "name": "Full Hammer Dumbbell Curls", "unit": "reps", "weighted": true, "category": "pull" },
     { "name": "Incline Dumbbell Curls", "unit": "reps", "weighted": true, "category": "pull" },
@@ -68,7 +68,7 @@
         "weighted": false,
         "category": "cardio"
     },
-    { "name": "Kegel Exercises", "unit": "reps", "weighted": false, "category": "core" },
+    { "name": "Kegel Exercises", "unit": "reps", "weighted": false, "category": "abs" },
     { "name": "Mag-Grip Lat Pulldown", "unit": "reps", "weighted": true, "category": "pull" },
     { "name": "Overhead Triceps Cable Extension", "unit": "reps", "weighted": true, "category": "push" },
     { "name": "Pec-Deck", "unit": "reps", "weighted": true, "category": "push" },
