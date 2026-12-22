@@ -133,16 +133,53 @@
     &--finished {
         .line__head,
         .chips,
-        .line__comment {
+        .note {
             opacity: 0.6;
         }
     }
+}
 
-    &__comment {
-        padding: 8px 10px;
+// A note as text with a pen, a field while it is edited
+.note {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 6px;
+
+    max-width: 100%;
+    padding: 2px 0;
+
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+
+    &__text {
+        min-width: 0;
+        overflow-wrap: anywhere;
+
+        &--empty {
+            color: var(--text-tertiary);
+        }
+    }
+
+    .icon {
+        flex-shrink: 0;
+        color: var(--text-tertiary);
+    }
+
+    &:hover .icon {
+        color: var(--accent);
+    }
+
+    &__input {
+        padding: 6px 10px;
 
         background: var(--bg-tertiary);
-        border: 1px solid var(--border);
+        border: 1px solid var(--accent);
         border-radius: var(--radius-md);
         color: var(--text-primary);
         font: inherit;
@@ -169,6 +206,11 @@
         font-weight: 700;
         letter-spacing: 0.06em;
         text-transform: uppercase;
+    }
+
+    // In the workout editor
+    &--edit {
+        --superset: var(--accent);
     }
 }
 
@@ -270,17 +312,24 @@
             max-width: none;
         }
 
-        // The buttons share a row of their own, as wide as the inputs above
+        // The buttons have a row of their own: the small ones (type, skip, remove) next to each other, the main one (start,
+        // finish, done) takes the rest of the row
         &__actions {
             flex: 1 0 100%;
-            display: grid;
-            grid-auto-columns: minmax(0, 1fr);
-            grid-auto-flow: column;
             gap: 6px;
             padding-left: 24px;
 
             > * {
-                width: 100%;
+                flex: 0 0 auto;
+            }
+
+            > .mini {
+                min-width: 44px;
+            }
+
+            > :last-child {
+                flex: 1 1 0;
+                min-width: 0;
             }
         }
     }

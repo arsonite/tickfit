@@ -27,9 +27,11 @@ import {
 } from '@teatype/components';
 
 // Components
+import { DraftBar } from '@/components/DraftBar';
 import { Thumb } from '@/components/Thumb';
 
 // Hooks
+import { changedFields, createDrafts } from '@/hooks/useDraft';
 import { useFlag, useParam, useSelected } from '@/hooks/useRoute';
 import type { tData } from '@/hooks/useTickfit';
 
@@ -51,11 +53,39 @@ const KINDS: { label: string; value: tKind }[] = [
     { label: 'Rest day', value: 'rest' },
 ];
 
+interface iState {
+    slots: iSlot[];
+    workout: iWorkout;
+}
+
+// The changes are what differs from the origin, so what changed elsewhere meanwhile is not set back
+interface iDraft extends iState {
+    origin: iState;
+}
+
+const useDrafts = createDrafts<iDraft>();
+
+// Lines that are new in a draft are known by this until they are saved
+let drafted = 0;
+
+const without = ({ id: _id, ...rest }: iSlot) => rest; // eslint-disable-line @typescript-eslint/no-unused-vars
+
+/** The main lines (warm-up first) with the alternatives to each */
+const linesIn = (slots: iSlot[]) =>
+    slots
+        .filter((slot) => !slot.alternative_of)
+        .sort((a, b) => Number(Boolean(b.warmup)) - Number(Boolean(a.warmup)) || a.position - b.position)
+        .map((main) => ({
+            main,
+            alternatives: slots.filter((slot) => slot.alternative_of === main.id).sort((a, b) => a.position - b.position),
+        }));
+
 const number = (text: string): number => Math.max(0, Math.round(Number(text))) || 0;
 
 /** The workouts and the exercises in them, edited in place */
 export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
     const confirm = useConfirm();
+    const drafts = useDrafts();
     const [selected, setSelected] = useSelected();
     const [showArchived, setShowArchived] = useFlag('archived');
     const [search, setSearch] = useParam('q');
@@ -67,7 +97,18 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
         .sort((a, b) => a.name.localeCompare(b.name) || (b.version ?? 1) - (a.version ?? 1));
     const archivedCount = data.workouts.rows.filter((row) => row.archived).length;
     const workout = data.workoutById.get(selected ?? '') ?? workouts[0];
-    const lines = workout ? data.linesOf(workout.id) : [];
+    const savedLines = workout ? data.linesOf(workout.id) : [];
+    // What the editor shows: the unsaved changes, or what is saved
+    const draft = workout ? drafts.get(workout.id) : undefined;
+    const shown: iDraft | undefined = workout
+        ? (draft ?? {
+              origin: { slots: data.slots.rows.filter((slot) => slot.workout === workout.id), workout },
+              slots: data.slots.rows.filter((slot) => slot.workout === workout.id),
+              workout,
+          })
+        : undefined;
+    const view = shown?.workout;
+    const lines = shown ? linesIn(shown.slots) : [];
     const locked = workout ? data.isLocked(workout.id) : false;
     const exercises = [...data.exerciseList].sort((a, b) => a.name.localeCompare(b.name));
     const exerciseOptions = exercises.map((exercise) => ({ label: exercise.name, value: exercise.id }));
@@ -79,19 +120,79 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
             : exerciseOptions;
     };
 
-    // Changes go through here: a workout that was trained is not changed, its changed copy is (see editable of useTickfit)
-    const change = (apply: (workoutId: string, slot: (id: string) => string) => void) => {
-        if (!workout) {
+    // Nothing is saved before Save: a draft takes the changes (see save)
+    const update = (apply: (current: iDraft) => iDraft) => {
+        if (workout && shown) {
+            drafts.set(workout.id, apply(shown));
+        }
+    };
+    const edit = (changes: Partial<iWorkout>) =>
+        update((current) => ({ ...current, workout: { ...current.workout, ...changes } }));
+    const editSlot = (id: string, changes: Partial<iSlot>) =>
+        update((current) => ({
+            ...current,
+            slots: current.slots.map((slot) => (slot.id === id ? { ...slot, ...changes } : slot)),
+        }));
+
+    /** Puts the draft into the data: a workout that was trained becomes a new version (see editable of useTickfit) */
+    const save = async () => {
+        if (!workout || !draft) {
             return;
         }
+        const saved = draft.origin.slots;
+        const kept = new Set(draft.slots.map((slot) => slot.id));
+        const removed = saved.filter((slot) => !kept.has(slot.id));
+        const logged = data.entries.current().some((entry) => removed.some((slot) => slot.id === entry.slot || slot.id === entry.chosen));
+        if (!locked && logged) {
+            const ok = await confirm({
+                title: 'Remove exercises',
+                message: 'What was logged for the exercises that were removed is deleted with them.',
+                confirmText: 'Save',
+                variant: 'danger',
+            });
+            if (!ok) {
+                return;
+            }
+        }
+
         const target = data.editable(workout.id);
+        const slot = (id: string) => target.slots.get(id) ?? id;
+        const changes = changedFields(draft.origin.workout, draft.workout);
+        if (Object.keys(changes).length) {
+            data.workouts.patch(target.id, changes);
+        }
+        data.removeSlots(removed.map((row) => slot(row.id)));
+        draft.slots.forEach((row) => {
+            const before = saved.find((old) => old.id === row.id);
+            const delta = before ? changedFields(before, row) : {};
+            if (Object.keys(delta).length) {
+                data.slots.patch(slot(row.id), delta);
+            }
+        });
+        const fresh = draft.slots.filter((row) => !saved.some((old) => old.id === row.id));
+        const mains = fresh.filter((row) => !row.alternative_of);
+        const made = new Map(
+            data.slots
+                .addMany(mains.map((row) => ({ ...without(row), workout: target.id })))
+                .map((row, index) => [mains[index].id, row.id]),
+        );
+        const alternatives = fresh.filter((row) => row.alternative_of);
+        if (alternatives.length) {
+            data.slots.addMany(
+                alternatives.map((row) => ({
+                    ...without(row),
+                    alternative_of: made.get(row.alternative_of as string) ?? slot(row.alternative_of as string),
+                    workout: target.id,
+                })),
+            );
+        }
+
+        drafts.drop(workout.id);
         if (target.id !== workout.id) {
             setSelected(target.id);
         }
-        apply(target.id, (id) => target.slots.get(id) ?? id);
+        data.success('Workout saved');
     };
-    const edit = (changes: Partial<iWorkout>) => change((id) => data.workouts.patch(id, changes));
-    const editSlot = (id: string, changes: Partial<iSlot>) => change((_, slot) => data.slots.patch(slot(id), changes));
 
     const create = () => {
         setSelected(data.workouts.add({ kind: 'strength', name: 'New workout' }).id);
@@ -110,7 +211,7 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
             rest_seconds: workout.rest_seconds,
         });
         const mains = data.slots.addMany(
-            lines.map(({ main }) => ({
+            savedLines.map(({ main }) => ({
                 exercise: main.exercise,
                 notes: main.notes,
                 position: main.position,
@@ -123,7 +224,7 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
             })),
         );
         data.slots.addMany(
-            lines.flatMap(({ alternatives }, index) =>
+            savedLines.flatMap(({ alternatives }, index) =>
                 alternatives.map((slot) => ({
                     alternative_of: mains[index].id,
                     exercise: slot.exercise,
@@ -175,6 +276,7 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
             variant: 'danger',
         });
         if (ok) {
+            drafts.drop(workout.id);
             setSelected(null);
             data.removeWorkout(workout.id);
         }
@@ -185,110 +287,123 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
             return;
         }
         const last = Math.max(-1, ...lines.map(({ main }) => main.position));
-        change((id) =>
-            data.slots.add({
-                exercise: exercises[0].id,
-                position: last + 1,
-                rep_max: warmup ? 10 : 0,
-                rep_min: warmup ? 5 : 0,
-                sets: warmup ? 1 : 3,
-                warmup,
-                workout: id,
-            }),
-        );
+        update((current) => ({
+            ...current,
+            slots: [
+                ...current.slots,
+                {
+                    exercise: exercises[0].id,
+                    id: `new:${++drafted}`,
+                    position: last + 1,
+                    rep_max: warmup ? 10 : 0,
+                    rep_min: warmup ? 5 : 0,
+                    sets: warmup ? 1 : 3,
+                    warmup,
+                    workout: current.workout.id,
+                },
+            ],
+        }));
     };
 
     const addAlternative = (main: iSlot, count: number) =>
-        change((id, slot) =>
-            data.slots.add({
-                alternative_of: slot(main.id),
-                exercise: exercises[0].id,
-                position: count,
-                rep_max: main.rep_max,
-                rep_min: main.rep_min,
-                sets: main.sets,
-                workout: id,
-            }),
-        );
+        update((current) => ({
+            ...current,
+            slots: [
+                ...current.slots,
+                {
+                    alternative_of: main.id,
+                    exercise: exercises[0].id,
+                    id: `new:${++drafted}`,
+                    position: count,
+                    rep_max: main.rep_max,
+                    rep_min: main.rep_min,
+                    sets: main.sets,
+                    workout: current.workout.id,
+                },
+            ],
+        }));
 
-    const dropSlot = (id: string) => change((_, slot) => data.removeSlots([slot(id)]));
-
-    const removeLine = async (slot: iSlot) => {
-        const ok = await confirm({
-            title: 'Remove exercise',
-            message: `Remove ${data.exerciseById.get(slot.exercise)?.name} from ${workout?.name}?${locked ? '' : ' What was logged for it is deleted.'}`,
-            confirmText: 'Remove',
-            variant: 'danger',
-        });
-        if (ok) {
-            dropSlot(slot.id);
-        }
-    };
+    // A line goes with its alternatives
+    const dropSlot = (id: string) =>
+        update((current) => ({
+            ...current,
+            slots: current.slots.filter((slot) => slot.id !== id && slot.alternative_of !== id),
+        }));
 
     // Lines are moved within their group, the warm-up stays before the others
     const move = (group: typeof lines, index: number, delta: number) => {
         const other = group[index + delta];
         if (other) {
             const [here, there] = [group[index].main, other.main];
-            change((_, slot) => {
-                data.slots.patch(slot(here.id), { position: there.position });
-                data.slots.patch(slot(there.id), { position: here.position });
-            });
+            update((current) => ({
+                ...current,
+                slots: current.slots.map((slot) =>
+                    slot.id === here.id
+                        ? { ...slot, position: there.position }
+                        : slot.id === there.id
+                          ? { ...slot, position: here.position }
+                          : slot,
+                ),
+            }));
         }
     };
 
     const warmupLines = lines.filter(({ main }) => main.warmup);
     const mainLines = lines.filter(({ main }) => !main.warmup);
 
+    const counts = (slot: iSlot, withSets: boolean) => (
+        <div className={`slot__counts ${withSets ? '' : 'slot__counts--two'}`}>
+            {withSets && (
+                <TeaInput
+                    label='Sets'
+                    type='number'
+                    min={1}
+                    value={slot.sets || ''}
+                    onChange={(event) => editSlot(slot.id, { sets: number(event.target.value) || 1 })}
+                />
+            )}
+            <TeaInput
+                label='Reps from'
+                type='number'
+                min={0}
+                value={slot.rep_min || ''}
+                onChange={(event) => editSlot(slot.id, { rep_min: number(event.target.value) })}
+            />
+            <TeaInput
+                label='Reps to'
+                type='number'
+                min={0}
+                value={slot.rep_max || ''}
+                onChange={(event) => editSlot(slot.id, { rep_max: number(event.target.value) })}
+            />
+        </div>
+    );
+
     const renderLine = ({ main, alternatives }: (typeof lines)[number], index: number, group: typeof lines) => (
         <div key={main.id} className='slot'>
-            <div className='slot__row'>
-                <Thumb exercise={data.exerciseById.get(main.exercise)} />
-                <TeaAutocomplete
-                    className='slot__exercise'
-                    value={main.exercise}
-                    options={optionsFor(main.exercise)}
-                    onChange={(exercise) => editSlot(main.id, { exercise })}
-                />
-                <div className='slot__nums'>
-                    <TeaInput
-                        className='slot__num'
-                        label='Sets'
-                        type='number'
-                        min={1}
-                        value={main.sets || ''}
-                        onChange={(event) => editSlot(main.id, { sets: number(event.target.value) || 1 })}
-                    />
-                    <TeaInput
-                        className='slot__num'
-                        label='Reps from'
-                        type='number'
-                        min={0}
-                        value={main.rep_min || ''}
-                        onChange={(event) => editSlot(main.id, { rep_min: number(event.target.value) })}
-                    />
-                    <TeaInput
-                        className='slot__num'
-                        label='Reps to'
-                        type='number'
-                        min={0}
-                        value={main.rep_max || ''}
-                        onChange={(event) => editSlot(main.id, { rep_max: number(event.target.value) })}
+            <div className='slot__main'>
+                <div className='slot__who'>
+                    <Thumb exercise={data.exerciseById.get(main.exercise)} />
+                    <TeaAutocomplete
+                        className='slot__exercise'
+                        value={main.exercise}
+                        options={optionsFor(main.exercise)}
+                        onChange={(exercise) => editSlot(main.id, { exercise })}
                     />
                 </div>
+                {counts(main, true)}
             </div>
             {data.exerciseById.get(main.exercise)?.notes && (
                 <p className='slot__hint' title='Notes of the exercise, edited in Exercises'>
                     {data.exerciseById.get(main.exercise)?.notes}
                 </p>
             )}
-            <div className='slot__row slot__row--tools'>
-                <TeaInput
-                    className='grow'
-                    placeholder='Notes, e.g. *includes drop sets'
-                    value={main.notes ?? ''}
-                    onChange={(event) => editSlot(main.id, { notes: event.target.value })}
-                />
+            <TeaInput
+                placeholder='Notes, e.g. *includes drop sets'
+                value={main.notes ?? ''}
+                onChange={(event) => editSlot(main.id, { notes: event.target.value })}
+            />
+            <div className='slot__tools'>
                 {index > 0 && (
                     <TeaCheckbox
                         label='Superset with above'
@@ -296,6 +411,7 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                         onChange={(superset) => editSlot(main.id, { superset })}
                     />
                 )}
+                <span className='grow' />
                 <button className='mini' title='Up' disabled={index === 0} onClick={() => move(group, index, -1)}>
                     <Icon name='arrow-up' />
                 </button>
@@ -307,42 +423,33 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                 >
                     <Icon name='arrow-down' />
                 </button>
-                <button className='mini' title='Remove' onClick={() => void removeLine(main)}>
+                <button className='mini' title='Remove exercise' onClick={() => dropSlot(main.id)}>
                     <Icon name='close' />
                 </button>
             </div>
-            {alternatives.map((alternative) => (
-                <div key={alternative.id} className='slot__row slot__row--alt'>
-                    <span className='muted'>or</span>
-                    <TeaAutocomplete
-                        className='slot__exercise'
-                        value={alternative.exercise}
-                        options={optionsFor(alternative.exercise)}
-                        onChange={(exercise) => editSlot(alternative.id, { exercise })}
-                    />
-                    <div className='slot__nums'>
-                        <TeaInput
-                            className='slot__num'
-                            label='Reps from'
-                            type='number'
-                            min={0}
-                            value={alternative.rep_min || ''}
-                            onChange={(event) => editSlot(alternative.id, { rep_min: number(event.target.value) })}
-                        />
-                        <TeaInput
-                            className='slot__num'
-                            label='Reps to'
-                            type='number'
-                            min={0}
-                            value={alternative.rep_max || ''}
-                            onChange={(event) => editSlot(alternative.id, { rep_max: number(event.target.value) })}
-                        />
-                    </div>
-                    <button className='mini' title='Remove alternative' onClick={() => dropSlot(alternative.id)}>
-                        <Icon name='close' />
-                    </button>
+            {alternatives.length > 0 && (
+                <div className='slot__alts'>
+                    {alternatives.map((alternative) => (
+                        <div key={alternative.id} className='slot__alt'>
+                            <span className='slot__tag'>Alternative</span>
+                            <TeaAutocomplete
+                                className='slot__exercise'
+                                value={alternative.exercise}
+                                options={optionsFor(alternative.exercise)}
+                                onChange={(exercise) => editSlot(alternative.id, { exercise })}
+                            />
+                            {counts(alternative, false)}
+                            <button
+                                className='mini'
+                                title='Remove alternative'
+                                onClick={() => dropSlot(alternative.id)}
+                            >
+                                <Icon name='close' />
+                            </button>
+                        </div>
+                    ))}
                 </div>
-            ))}
+            )}
             <button
                 className='link'
                 disabled={!exercises.length}
@@ -352,6 +459,28 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
             </button>
         </div>
     );
+
+    // Lines that are done in turns share one frame
+    const renderGroup = (group: typeof lines) =>
+        group
+            .reduce<(typeof lines)[]>((blocks, line, index) => {
+                if (index > 0 && line.main.superset) {
+                    blocks[blocks.length - 1].push(line);
+                } else {
+                    blocks.push([line]);
+                }
+                return blocks;
+            }, [])
+            .map((block) =>
+                block.length > 1 ? (
+                    <div key={block[0].main.id} className='superset superset--edit'>
+                        <span className='superset__tag'>Superset · done in turns</span>
+                        {block.map((line) => renderLine(line, group.indexOf(line), group))}
+                    </div>
+                ) : (
+                    renderLine(block[0], group.indexOf(block[0]), group)
+                ),
+            );
 
     return (
         <div className='page page--split'>
@@ -369,7 +498,11 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                         onClick={() => setSelected(row.id)}
                     >
                         {row.name}
-                        <span className='muted'>{row.kind}</span>
+                        {drafts.has(row.id) ? (
+                            <span className='badge badge--draft'>Unsaved</span>
+                        ) : (
+                            <span className='muted'>{row.kind}</span>
+                        )}
                     </button>
                 ))}
                 {!workouts.length && <div className='empty'>No workouts yet.</div>}
@@ -401,13 +534,13 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                 )}
             </aside>
 
-            {workout && (
+            {workout && view && (
                 <section className='editor'>
                     {((workout.version ?? 1) > 1 || locked) && (
                         <p className='muted'>
                             Version {workout.version ?? 1}
                             {locked
-                                ? ' · it was trained, so a change makes a new version and the old one stays for the stats'
+                                ? ' · it was trained, so saving a change makes a new version and the old one stays for the stats'
                                 : ''}
                         </p>
                     )}
@@ -423,32 +556,32 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                         <div className='form form--row'>
                             <TeaInput
                                 label='Name'
-                                value={workout.name}
+                                value={view.name}
                                 onChange={(event) => edit({ name: event.target.value })}
                             />
                             <TeaSelect
                                 label='Type'
-                                value={workout.kind}
+                                value={view.kind}
                                 options={KINDS}
                                 onChange={(event) => edit({ kind: event.target.value as tKind })}
                             />
                             <TeaInput
                                 label='Focus'
-                                value={workout.focus ?? ''}
+                                value={view.focus ?? ''}
                                 onChange={(event) => edit({ focus: event.target.value })}
                             />
                             <TeaInput
                                 label='Rest between sets (s)'
                                 type='number'
                                 min={0}
-                                value={workout.rest_seconds || ''}
+                                value={view.rest_seconds || ''}
                                 onChange={(event) => edit({ rest_seconds: number(event.target.value) })}
                             />
                         </div>
                         <TeaTextarea
                             label='Notes'
                             rows={2}
-                            value={workout.notes ?? ''}
+                            value={view.notes ?? ''}
                             onChange={(event) => edit({ notes: event.target.value })}
                         />
 
@@ -470,7 +603,7 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                                 once it is in the lines below.
                             </p>
                         )}
-                        {warmupLines.map(renderLine)}
+                        {renderGroup(warmupLines)}
                         <div className='editor__actions'>
                             <TeaButton disabled={!exercises.length} onClick={() => addLine(true)}>
                                 Add warm-up
@@ -478,7 +611,7 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                         </div>
 
                         <h2>Exercises</h2>
-                        {mainLines.map(renderLine)}
+                        {renderGroup(mainLines)}
                         <div className='editor__actions'>
                             <TeaButton disabled={!exercises.length} onClick={() => addLine(false)}>
                                 Add exercise
@@ -497,14 +630,19 @@ export const WorkoutsView = ({ data }: iWorkoutsViewProps) => {
                                 Unarchive
                             </TeaButton>
                         ) : (
-                            <TeaButton onClick={() => void archive()}>Archive</TeaButton>
+                            <TeaButton disabled={Boolean(draft)} onClick={() => void archive()}>
+                                Archive
+                            </TeaButton>
                         )}
-                        <TeaButton onClick={() => void duplicate()}>Duplicate</TeaButton>
+                        <TeaButton disabled={Boolean(draft)} onClick={() => void duplicate()}>
+                            Duplicate
+                        </TeaButton>
                         <span className='grow' />
                         <TeaButton theme='danger' onClick={() => void remove()}>
                             Delete workout
                         </TeaButton>
                     </div>
+                    {draft && <DraftBar onDiscard={() => drafts.drop(workout.id)} onSave={() => void save()} />}
                 </section>
             )}
         </div>

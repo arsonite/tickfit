@@ -259,7 +259,8 @@ p {
         color: var(--accent);
     }
 
-    &--skipped {
+    &--skipped,
+    &--draft {
         color: var(--warning);
     }
 }
@@ -341,6 +342,10 @@ p {
         .set__no,
         .set__last {
             line-height: 40px;
+        }
+
+        .note {
+            min-height: 36px;
         }
 
         .chip,

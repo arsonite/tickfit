@@ -18,14 +18,35 @@
 // TeaType
 import { TeaAutocomplete, TeaButton, TeaInput, TeaTextarea, useConfirm } from '@teatype/components';
 
-// Hooks
+// Components
+import { DraftBar } from '@/components/DraftBar';
 import { Icon } from '@/components/Icon';
 
+// Hooks
+import { changedFields, createDrafts } from '@/hooks/useDraft';
 import { useFlag, useParam, useSelected } from '@/hooks/useRoute';
 import type { tData } from '@/hooks/useTickfit';
 
 // Utility
 import { ROMAN } from '@/tools/dates';
+
+// Types
+import type { iPlan, iPlanDay } from '@/types';
+
+interface iState {
+    days: iPlanDay[];
+    plan: iPlan;
+}
+
+// The changes are what differs from the origin, so what changed elsewhere meanwhile (active, default) is not set back
+interface iDraft extends iState {
+    origin: iState;
+}
+
+const useDrafts = createDrafts<iDraft>();
+
+// Days that are new in a draft are known by this until they are saved
+let drafted = 0;
 
 interface iPlansViewProps {
     data: tData;
@@ -34,6 +55,7 @@ interface iPlansViewProps {
 /** The plans: up to seven days of a week, one workout each, put on the free days of a week with "Add a plan" in the calendar */
 export const PlansView = ({ data }: iPlansViewProps) => {
     const confirm = useConfirm();
+    const drafts = useDrafts();
     const [selected, setSelected] = useSelected();
     const [showArchived, setShowArchived] = useFlag('archived');
     const [showInactive, setShowInactive] = useFlag('inactive');
@@ -52,9 +74,16 @@ export const PlansView = ({ data }: iPlansViewProps) => {
     const plan = data.plans.rows.find((row) => row.id === selected) ?? data.defaultPlan ?? plans[0];
     const away = Boolean(plan?.archived);
     const isDefault = plan?.id === data.defaultPlan?.id;
-    const days = plan
+    const savedDays = plan
         ? data.planDays.rows.filter((day) => day.plan === plan.id).sort((a, b) => a.position - b.position)
         : [];
+    // What the editor shows: the unsaved changes, or what is saved
+    const draft = plan ? drafts.get(plan.id) : undefined;
+    const shown: iDraft | undefined = plan
+        ? (draft ?? { days: savedDays, origin: { days: savedDays, plan }, plan })
+        : undefined;
+    const view = shown?.plan;
+    const days = [...(shown?.days ?? [])].sort((a, b) => a.position - b.position);
     const workouts = [...data.workoutList].sort((a, b) => a.name.localeCompare(b.name));
     const options = workouts.map((workout) => ({ label: workout.name, value: workout.id }));
     // A day can still use a workout that was archived afterwards
@@ -70,23 +99,76 @@ export const PlansView = ({ data }: iPlansViewProps) => {
         data.success('Plan created');
     };
 
-    const addDay = () => {
-        if (plan && workouts.length) {
-            data.planDays.add({
-                plan: plan.id,
-                position: (days[days.length - 1]?.position ?? -1) + 1,
-                workout: workouts[0].id,
-            });
-            data.success('Day added');
+    // Nothing is saved before Save: a draft takes the changes
+    const update = (apply: (current: iDraft) => iDraft) => {
+        if (plan && shown) {
+            drafts.set(plan.id, apply(shown));
         }
     };
+
+    const addDay = () => {
+        if (plan && workouts.length) {
+            update((current) => ({
+                ...current,
+                days: [
+                    ...current.days,
+                    {
+                        id: `new:${++drafted}`,
+                        plan: plan.id,
+                        position: (days[days.length - 1]?.position ?? -1) + 1,
+                        workout: workouts[0].id,
+                    },
+                ],
+            }));
+        }
+    };
+
+    const editDay = (id: string, changes: Partial<iPlanDay>) =>
+        update((current) => ({
+            ...current,
+            days: current.days.map((day) => (day.id === id ? { ...day, ...changes } : day)),
+        }));
 
     const move = (index: number, delta: number) => {
         const other = days[index + delta];
         if (other) {
-            data.planDays.patch(days[index].id, { position: other.position });
-            data.planDays.patch(other.id, { position: days[index].position });
+            const [here, there] = [days[index].position, other.position];
+            update((current) => ({
+                ...current,
+                days: current.days.map((day) =>
+                    day.id === days[index].id
+                        ? { ...day, position: there }
+                        : day.id === other.id
+                          ? { ...day, position: here }
+                          : day,
+                ),
+            }));
         }
+    };
+
+    const save = () => {
+        if (!plan || !draft) {
+            return;
+        }
+        const changes = changedFields(draft.origin.plan, draft.plan);
+        if (Object.keys(changes).length) {
+            data.plans.patch(plan.id, changes);
+        }
+        const kept = new Set(draft.days.map((day) => day.id));
+        data.planDays.remove(draft.origin.days.filter((day) => !kept.has(day.id)).map((day) => day.id));
+        draft.days.forEach((day) => {
+            const before = draft.origin.days.find((old) => old.id === day.id);
+            const delta = before ? changedFields(before, day) : {};
+            if (Object.keys(delta).length) {
+                data.planDays.patch(day.id, delta);
+            }
+        });
+        const fresh = draft.days.filter((day) => !draft.origin.days.some((old) => old.id === day.id));
+        if (fresh.length) {
+            data.planDays.addMany(fresh.map(({ id: _id, ...day }) => day)); // eslint-disable-line @typescript-eslint/no-unused-vars
+        }
+        drafts.drop(plan.id);
+        data.success('Plan saved');
     };
 
     const remove = async () => {
@@ -100,6 +182,7 @@ export const PlansView = ({ data }: iPlansViewProps) => {
             variant: 'danger',
         });
         if (ok) {
+            drafts.drop(plan.id);
             setSelected(null);
             data.removePlan(plan.id);
         }
@@ -121,9 +204,13 @@ export const PlansView = ({ data }: iPlansViewProps) => {
                         onClick={() => setSelected(row.id)}
                     >
                         {row.name}
-                        <span className='badge badge--done'>
-                            {row.id === data.defaultPlan?.id ? 'Default' : 'Active'}
-                        </span>
+                        {drafts.has(row.id) ? (
+                            <span className='badge badge--draft'>Unsaved</span>
+                        ) : (
+                            <span className='badge badge--done'>
+                                {row.id === data.defaultPlan?.id ? 'Default' : 'Active'}
+                            </span>
+                        )}
                     </button>
                 ))}
                 {inactivePlans.length > 0 && (
@@ -140,6 +227,7 @@ export const PlansView = ({ data }: iPlansViewProps) => {
                                     onClick={() => setSelected(row.id)}
                                 >
                                     {row.name}
+                                    {drafts.has(row.id) && <span className='badge badge--draft'>Unsaved</span>}
                                 </button>
                             ))}
                     </>
@@ -178,7 +266,7 @@ export const PlansView = ({ data }: iPlansViewProps) => {
                 )}
             </aside>
 
-            {plan && (
+            {plan && view && (
                 <section className='editor'>
                     {away && (
                         <p className='editor__archived'>
@@ -189,14 +277,18 @@ export const PlansView = ({ data }: iPlansViewProps) => {
                     <fieldset className='editor__body' disabled={away}>
                         <TeaInput
                             label='Name'
-                            value={plan.name}
-                            onChange={(event) => data.plans.patch(plan.id, { name: event.target.value })}
+                            value={view.name}
+                            onChange={(event) =>
+                                update((current) => ({ ...current, plan: { ...current.plan, name: event.target.value } }))
+                            }
                         />
                         <TeaTextarea
                             label='Notes'
                             rows={2}
-                            value={plan.notes ?? ''}
-                            onChange={(event) => data.plans.patch(plan.id, { notes: event.target.value })}
+                            value={view.notes ?? ''}
+                            onChange={(event) =>
+                                update((current) => ({ ...current, plan: { ...current.plan, notes: event.target.value } }))
+                            }
                         />
 
                         <h2>
@@ -209,7 +301,7 @@ export const PlansView = ({ data }: iPlansViewProps) => {
                                     className='slot__exercise'
                                     value={day.workout}
                                     options={optionsFor(day.workout)}
-                                    onChange={(workout) => data.planDays.patch(day.id, { workout })}
+                                    onChange={(workout) => editDay(day.id, { workout })}
                                 />
                                 <button
                                     className='mini'
@@ -227,7 +319,16 @@ export const PlansView = ({ data }: iPlansViewProps) => {
                                 >
                                     <Icon name='arrow-down' />
                                 </button>
-                                <button className='mini' title='Remove' onClick={() => data.planDays.remove([day.id])}>
+                                <button
+                                    className='mini'
+                                    title='Remove'
+                                    onClick={() =>
+                                        update((current) => ({
+                                            ...current,
+                                            days: current.days.filter((row) => row.id !== day.id),
+                                        }))
+                                    }
+                                >
                                     <Icon name='close' />
                                 </button>
                             </div>
@@ -276,6 +377,7 @@ export const PlansView = ({ data }: iPlansViewProps) => {
                             Delete plan
                         </TeaButton>
                     </div>
+                    {draft && <DraftBar onDiscard={() => drafts.drop(plan.id)} onSave={save} />}
                 </section>
             )}
         </div>

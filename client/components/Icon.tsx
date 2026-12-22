@@ -29,6 +29,7 @@ const PATHS = {
     'arrow-down': <path d='M12 4v13M6 12l6 6 6-6' />,
     'arrow-up': <path d='M12 20V7M6 12l6-6 6 6' />,
     moon: <path d='M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z' />,
+    pen: <path d='M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4' />,
     play: <path d='M8 5.5v13l11-6.5z' fill='currentColor' />,
     skip: <path d='M5 6l9 6-9 6zM18 5v14' />,
     sun: (

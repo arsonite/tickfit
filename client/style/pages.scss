@@ -312,20 +312,6 @@
         align-items: flex-end;
         flex-wrap: wrap;
         gap: 8px;
-
-        &--alt {
-            padding-left: 20px;
-
-            // The fields have a label above them, the word and the button stand next to the field
-            > .muted,
-            > .mini {
-                margin-bottom: 5px;
-            }
-        }
-
-        &--tools {
-            align-items: center;
-        }
     }
 
     &__exercise {
@@ -343,17 +329,115 @@
         }
     }
 
-    &__nums {
-        display: flex;
-        align-items: flex-end;
-        gap: 8px;
+    // The exercise and its counts: next to each other, the counts below on a narrow screen
+    &__main {
+        display: grid;
+        align-items: end;
+        gap: 8px 12px;
+        grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    &__num {
-        width: 88px;
+    &__who {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    &__counts {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(3, 84px);
+
+        &--two {
+            grid-template-columns: repeat(2, 84px);
+        }
 
         .tea-input-group__label {
             white-space: nowrap;
+        }
+    }
+
+    &__tools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    // The alternatives hang on a line of their own beside the exercise they are for
+    &__alts {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+
+        margin-left: 6px;
+        padding-left: 12px;
+
+        border-left: 2px solid var(--border-strong);
+    }
+
+    &__alt {
+        display: grid;
+        align-items: end;
+        gap: 6px 8px;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+
+        > .slot__exercise {
+            grid-column: 1;
+            grid-row: 2;
+        }
+
+        > .slot__counts {
+            grid-column: 2;
+            grid-row: 2;
+        }
+
+        > .mini {
+            grid-column: 3;
+            grid-row: 2;
+        }
+    }
+
+    &__tag {
+        grid-column: 1 / -1;
+
+        color: var(--text-tertiary);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+
+    @media (max-width: 600px) {
+        padding: 10px;
+
+        &__main {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        &__counts {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+
+            &--two {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        &__alts {
+            margin-left: 2px;
+            padding-left: 10px;
+        }
+
+        &__alt {
+            grid-template-columns: minmax(0, 1fr) auto;
+
+            > .slot__counts {
+                grid-column: 1 / -1;
+                grid-row: 3;
+            }
+
+            > .mini {
+                grid-column: 2;
+            }
         }
     }
 
@@ -367,8 +451,27 @@
     }
 }
 
-@media (pointer: coarse) {
-    .slot__row--alt > .mini {
-        margin-bottom: 0;
+// The Save and Discard of an editor with changes, in reach while scrolling
+.draftbar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 10px 12px;
+
+    background: var(--bg-secondary);
+    border: 1px solid var(--warning);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 -6px 16px rgb(0 0 0 / 35%);
+
+    span {
+        flex: 1;
+
+        color: var(--warning);
+        font-size: 13px;
     }
 }

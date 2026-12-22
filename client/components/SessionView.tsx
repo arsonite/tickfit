@@ -22,6 +22,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { TeaButton, TeaTextarea } from '@teatype/components';
 
 // Components
+import { Note } from '@/components/Note';
 import { Thumb } from '@/components/Thumb';
 import { TrainBar } from '@/components/TrainBar';
 
@@ -419,10 +420,14 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                                 {target(chosen.sets, chosen.rep_min, chosen.rep_max)}{' '}
                                                 {UNIT_LABEL[exercise ? mainUnit(exercise) : 'reps']}
                                             </span>
-                                            {(chosen.notes || exercise?.notes) && (
-                                                <span className='muted'>
-                                                    {[chosen.notes, exercise?.notes].filter(Boolean).join(' · ')}
-                                                </span>
+                                            {chosen.notes && <span className='muted'>{chosen.notes}</span>}
+                                            {exercise && (
+                                                <Note
+                                                    label='Notes of the exercise, kept for the next time'
+                                                    placeholder='Note, e.g. seat height 4'
+                                                    value={exercise.notes ?? ''}
+                                                    onSave={(notes) => data.exercises.patch(exercise.id, { notes })}
+                                                />
                                             )}
                                         </div>
                                     </div>
@@ -715,11 +720,11 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                         </button>
                                     </div>
 
-                                    <input
-                                        className='line__comment'
-                                        placeholder='Comment, e.g. rack spot, seat height'
+                                    <Note
+                                        label='Comment of the day'
+                                        placeholder='Comment, e.g. rack spot'
                                         value={entry.notes ?? ''}
-                                        onChange={(event) => entries.patch(entry.id, { notes: event.target.value })}
+                                        onSave={(notes) => entries.patch(entry.id, { notes })}
                                     />
                                 </section>
                             );
