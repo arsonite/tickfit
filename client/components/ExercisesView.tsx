@@ -30,6 +30,7 @@ import { useFlag, useParam } from '@/hooks/useRoute';
 import type { tData } from '@/hooks/useTickfit';
 
 // Utility
+import { AREAS, areasOf, joinAreas } from '@/tools/areas';
 import { shrink } from '@/tools/image';
 import { distanceUnit, timeUnit } from '@/tools/training';
 
@@ -103,6 +104,7 @@ const DISTANCE_OPTIONS = [
 ];
 
 const BLANK: tDraft = {
+    areas: '',
     category: '',
     distance_unit: 'km',
     distanced: false,
@@ -148,7 +150,9 @@ export const ExercisesView = ({ data }: iExercisesViewProps) => {
     );
 
     const matching = data.exercises.rows
-        .filter((exercise) => exercise.name.toLowerCase().includes(query.trim().toLowerCase()))
+        .filter((exercise) =>
+            `${exercise.name} ${exercise.areas ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()),
+        )
         .filter((exercise) => !type || (type === '-' ? !exercise.category?.trim() : exercise.category?.trim() === type))
         .sort((a, b) => a.name.localeCompare(b.name));
     const shown = matching.filter((exercise) => !exercise.archived);
@@ -273,6 +277,7 @@ export const ExercisesView = ({ data }: iExercisesViewProps) => {
             )}
             <Thumb exercise={exercise} size='large' />
             <strong>{exercise.name}</strong>
+            {exercise.areas && <span className='card__areas'>{areasOf(exercise).join(', ')}</span>}
             <span className='muted card__counts'>{countsOf(exercise)}</span>
         </button>
     );
@@ -438,6 +443,35 @@ export const ExercisesView = ({ data }: iExercisesViewProps) => {
                             value={draft.category ?? ''}
                             onChange={(event) => setDraft({ ...draft, category: event.target.value })}
                         />
+                        <div className='form__group'>
+                            <span className='form__label'>Areas</span>
+                            <div className='chips'>
+                                {[...AREAS, ...areasOf(draft).filter((area) => !AREAS.includes(area))].map((area) => {
+                                    const on = areasOf(draft).includes(area);
+                                    return (
+                                        <button
+                                            key={area}
+                                            type='button'
+                                            aria-pressed={on}
+                                            className={`chip ${on ? 'chip--on' : ''}`}
+                                            onClick={() =>
+                                                setDraft({
+                                                    ...draft,
+                                                    areas: joinAreas(
+                                                        on
+                                                            ? areasOf(draft).filter((other) => other !== area)
+                                                            : [...areasOf(draft), area],
+                                                    ),
+                                                })
+                                            }
+                                        >
+                                            {area}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <p className='muted form__hint'>The muscles it works, the first one you pick is the main one.</p>
+                        </div>
                         <div className='form__group'>
                             <span className='form__label'>Counted in</span>
                             <div className='chips'>

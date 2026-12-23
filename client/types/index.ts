@@ -28,6 +28,7 @@ interface iRow {
 }
 
 interface iExercise extends iRow {
+    areas?: string; // Muscles it works, main one first, comma separated, e.g. "chest, triceps"
     archived?: boolean; // Put away, kept for what was logged with it
     category?: string; // Free text to filter by, e.g. "pull"
     distance_unit?: 'km' | 'meters'; // Distance is entered in this, it is kept in km

@@ -23,7 +23,7 @@ import { TickfitApp } from './client/TickfitApp';
 
 // Utility
 import { loadIdentity } from '@teatype/sync';
-import { lockGestures, pinViewport } from '@teatype/toolkit/gestures';
+import { keepFocusVisible, lockGestures, pinViewport } from '@teatype/toolkit/gestures';
 
 // Style
 import '@teatype/style/globstyle.scss';
@@ -34,6 +34,8 @@ import '@/style/index.scss';
 lockGestures();
 // Safari shifts the page up after the keyboard, which hides the top and leaves a white strip at the bottom
 pinViewport();
+// Safari covers the bottom with the keyboard: a field there is scrolled into view above it
+keepFocusVisible();
 // With the page under the status bar, the body is as high as the screen
 
 // The local copy of the data belongs to the logged in user, so who that is must be known before anything reads it

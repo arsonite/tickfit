@@ -17,6 +17,7 @@
 
 // React imports
 import { useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 
 // Hooks
 import type { tData } from '@/hooks/useTickfit';
@@ -46,6 +47,10 @@ interface iTrainBarProps {
 
     /** What a set is called, e.g. "Standing Calf Raises · set 2" */
     describe: (set: iSet) => string;
+    /** The fields of a set (reps, kg ...), shown in the full screen timer so the lifter can stay there */
+    fields?: (set: iSet) => ReactNode;
+    /** The set after the one that runs, to show what comes next during a set */
+    after?: iSet;
     /** The next set of the exercise (or superset) that is going on. Without one the lifter picks the next exercise. */
     next?: iSet;
     /** There is something left to pick */
@@ -61,10 +66,12 @@ interface iTrainBarProps {
  * next one in the list, the rest can still be started by hand.
  */
 export const TrainBar = ({
+    after,
     autoStart,
     data,
     defaultRest,
     describe,
+    fields,
     next,
     onFinish,
     open,
@@ -136,6 +143,32 @@ export const TrainBar = ({
         </button>
     );
 
+    // The set that runs can be corrected right away, during the rest the one that was just done (in case it was forgotten)
+    const editable = running ?? lastDone;
+    const fieldsBlock = full && fields && editable && (
+        <div className='trainbar__fields'>
+            <small>{running ? 'This set' : 'Last set'}</small>
+            {fields(editable)}
+        </div>
+    );
+
+    // The sets around the current moment as text, only on the whole screen
+    const upcoming = running ? after : next;
+    const trail = full && (
+        <div className='trainbar__trail'>
+            {[
+                ['Previous', lastDone],
+                ['Current', running],
+                ['Next', upcoming],
+            ].map(([label, set]) => (
+                <div key={label as string} className={set ? '' : 'trainbar__trail--none'}>
+                    <small>{label as string}</small>
+                    <span>{set ? describe(set as iSet) : '–'}</span>
+                </div>
+            ))}
+        </div>
+    );
+
     return (
         <div
             className={`trainbar ${full ? 'trainbar--full' : ''} ${running ? 'trainbar--set' : resting ? `trainbar--rest ${over ? 'trainbar--over' : ''}` : ''}`}
@@ -144,7 +177,7 @@ export const TrainBar = ({
                 <span className='trainbar__clock' title='Training time'>
                     {clock(now - (session.started_at ?? now))}
                 </span>
-                <span className='trainbar__what'>
+                <span className={`trainbar__what ${full ? 'trainbar__what--hidden' : ''}`}>
                     {running
                         ? describe(running)
                         : next
@@ -163,6 +196,8 @@ export const TrainBar = ({
                 </button>
             </div>
 
+            {trail}
+
             <div className='trainbar__row'>
                 {running ? (
                     <>
@@ -170,6 +205,7 @@ export const TrainBar = ({
                             <small>Set</small>
                             {clock(now - (running.started_at ?? now))}
                         </div>
+                        {fieldsBlock}
                         <button
                             className='trainbar__go'
                             onClick={() => !justNow(running.started_at) && onFinish(running)}
@@ -183,6 +219,7 @@ export const TrainBar = ({
                             <small>{over ? 'Rest over' : 'Rest'}</small>
                             {over ? `+${clock(elapsed - target)}` : clock(target - elapsed)}
                         </div>
+                        {fieldsBlock}
                         {startNext ?? (
                             <button
                                 className='trainbar__go trainbar__go--quiet'
@@ -194,6 +231,7 @@ export const TrainBar = ({
                     </>
                 ) : (
                     <>
+                        {fieldsBlock}
                         {canRest && (
                             <button
                                 className='trainbar__go trainbar__go--quiet'

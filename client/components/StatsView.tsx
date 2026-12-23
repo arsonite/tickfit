@@ -125,7 +125,7 @@ const WeeksTab = ({ ctx }: { ctx: iStatsContext }) => {
     const shown = weeks.slice(-CHART_WEEKS);
     const charts: { format?: (value: number) => string; title: string; value: (week: iWeek) => number | null }[] = [
         { title: 'Sessions', value: (week) => week.sessions },
-        { title: 'Sets', value: (week) => week.sets },
+        { title: 'Working sets', value: (week) => week.working },
         { title: 'Reps', value: (week) => week.reps },
         { title: 'Volume (kg)', value: (week) => week.volume },
         { format: formatMinutes, title: 'Training time', value: (week) => week.minutes },
@@ -134,7 +134,7 @@ const WeeksTab = ({ ctx }: { ctx: iStatsContext }) => {
     const timed = weeks.filter((week) => week.minutes !== null);
     const totals = [
         ['Sessions', formatNumber(ctx.sessions.length)],
-        ['Sets', formatNumber(weeks.reduce((sum, week) => sum + week.sets, 0))],
+        ['Working sets', formatNumber(weeks.reduce((sum, week) => sum + week.working, 0))],
         ['Reps', formatNumber(weeks.reduce((sum, week) => sum + week.reps, 0))],
         ['Volume (kg)', formatNumber(weeks.reduce((sum, week) => sum + week.volume, 0))],
         ['Time', timed.length ? formatMinutes(timed.reduce((sum, week) => sum + (week.minutes ?? 0), 0)) : dash],
@@ -162,9 +162,9 @@ const WeeksTab = ({ ctx }: { ctx: iStatsContext }) => {
         },
         {
             key: 'sets',
-            header: 'Sets',
+            header: 'Working sets',
             render: ({ previous, week }: tRow) => (
-                <Cell delta={delta(week.sets, previous?.sets)} text={formatNumber(week.sets)} />
+                <Cell delta={delta(week.working, previous?.working)} text={formatNumber(week.working)} />
             ),
         },
         {
@@ -212,7 +212,7 @@ const WeeksTab = ({ ctx }: { ctx: iStatsContext }) => {
                 ))}
             </div>
             <p className='muted'>
-                Training time only counts sessions that were timed (started and finished in the app), older ones show{' '}
+                Working sets leave out the warm-up. Training time only counts sessions that were timed (started and finished in the app), older ones show{' '}
                 {dash}. A ~ means only some of the week's sessions were timed.
             </p>
 

@@ -23,6 +23,7 @@ import { TeaButton, TeaTextarea } from '@teatype/components';
 
 // Components
 import { Note } from '@/components/Note';
+import { SetFields } from '@/components/SetFields';
 import { Thumb } from '@/components/Thumb';
 import { TrainBar } from '@/components/TrainBar';
 
@@ -35,9 +36,6 @@ import { shortDate, today, weekdayName } from '@/tools/dates';
 import { formatSet } from '@/tools/stats';
 import {
     clock,
-    distanceShown,
-    distanceStored,
-    distanceUnit,
     familyOf,
     interleave,
     isOpen,
@@ -45,9 +43,6 @@ import {
     justNow,
     mainUnit,
     suggestNext,
-    timeShown,
-    timeStored,
-    timeUnit,
     trainedHistory,
 } from '@/tools/training';
 import type { iTrained } from '@/tools/training';
@@ -76,7 +71,20 @@ const LETTERS = 'ABCDEFGH';
 
 const byPosition = (a: iSet, b: iSet) => a.position - b.position;
 
-const number = (text: string): number => Number(text.replace(',', '.')) || 0;
+/** Set id -> number of the drop, for the drop sets (DS) that follow a set that is none: 1, 2, ... */
+const dropNumbers = (logged: iSet[]): Map<string, number> => {
+    const result = new Map<string, number>();
+    let count = 0;
+    logged
+        .filter((set) => !set.disabled)
+        .forEach((set) => {
+            count = set.kind === 'DS' ? count + 1 : 0;
+            if (count) {
+                result.set(set.id, count);
+            }
+        });
+    return result;
+};
 
 const target = (sets: number, min?: number, max?: number): string => {
     const reps = min && max && min !== max ? `${min}–${max}` : `${min || max || ''}`;
@@ -194,7 +202,7 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
     }, [lines]);
 
     // The sets in the order they are likely done in, how each is called and which block and line of it each belongs to
-    const { blockOf, follow, names, open, order } = useMemo(() => {
+    const { after, blockOf, follow, names, open, order } = useMemo(() => {
         const names = new Map<string, string>();
         const blockOf = new Map<string, { block: number; line: number }>();
         const order = blocks.flatMap((block, blockIndex) => {
@@ -228,7 +236,13 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
             blockOf.get(next.id)?.block === blockOf.get(lastDone.id)?.block
                 ? next
                 : undefined;
-        return { blockOf, follow, names, open: order.some(isOpen), order };
+        // During a set: the one that comes after it in the same exercise or superset
+        const running = order.findIndex(isRunning);
+        const after =
+            running >= 0
+                ? order.slice(running + 1).find((set) => isOpen(set) && blockOf.get(set.id)?.block === blockOf.get(order[running].id)?.block)
+                : undefined;
+        return { after, blockOf, follow, names, open: order.some(isOpen), order };
     }, [blocks, data.exerciseById, data.slotById, sets.rows]);
 
     // The next set is where the eyes should be
@@ -301,6 +315,26 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
         logged.filter((row) => !row.disabled && !row.done).forEach((row) => sets.patch(row.id, { weight }));
     };
 
+    // The fields of a set outside of its line, for the full screen timer
+    const fieldsOf = (set: iSet) => {
+        const entry = entries.rows.find((row) => row.id === set.session_exercise);
+        const chosen = data.slotById.get(entry?.chosen || entry?.slot || '');
+        const exercise = data.exerciseById.get(chosen?.exercise ?? '');
+        const lastSets = lastRunOf(chosen?.exercise)?.sets ?? [];
+        const logged = sets.rows.filter((row) => row.session_exercise === set.session_exercise).sort(byPosition);
+        return (
+            <div className='set'>
+                <SetFields
+                    drop={dropNumbers(logged).get(set.id)}
+                    exercise={exercise}
+                    set={set}
+                    weighted={Boolean(exercise?.weighted) || lastSets.some((row) => row.weight)}
+                    onChange={(patch) => sets.patch(set.id, patch)}
+                />
+            </div>
+        );
+    };
+
     const toggleDone = () => {
         data.sessions.patch(session.id, { status: session.status === 'done' ? 'planned' : 'done' });
     };
@@ -358,6 +392,8 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                     data={data}
                     defaultRest={defaultRest}
                     describe={(set) => names.get(set.id) ?? 'Set'}
+                    fields={fieldsOf}
+                    after={after}
                     next={follow}
                     open={open}
                     session={session}
@@ -405,6 +441,8 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                             const numbers = new Map(
                                 logged.filter((set) => !set.disabled).map((set, position) => [set.id, position + 1]),
                             );
+                            // The drop sets after a set are its first, second ... drop
+                            const dropOf = dropNumbers(logged);
 
                             return (
                                 <section
@@ -508,92 +546,26 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                                                     : '–'}
                                                             </span>
                                                         )}
-                                                        {(!exercise || exercise.unit === 'reps') && (
-                                                            <label>
-                                                                <span className='set__cap'>reps</span>
-                                                                <input
-                                                                    type='number'
-                                                                    inputMode='decimal'
-                                                                    min={0}
-                                                                    value={set.value || ''}
-                                                                    onChange={(event) =>
-                                                                        sets.patch(set.id, {
-                                                                            value: number(event.target.value),
-                                                                        })
-                                                                    }
-                                                                />
-                                                            </label>
-                                                        )}
-                                                        {exercise?.timed && (
-                                                            <label>
-                                                                <span className='set__cap'>{UNIT_LABEL[timeUnit(exercise)]}</span>
-                                                                <input
-                                                                    type='number'
-                                                                    inputMode='decimal'
-                                                                    min={0}
-                                                                    step='any'
-                                                                    value={timeShown(set.seconds, exercise) || ''}
-                                                                    onChange={(event) =>
-                                                                        sets.patch(set.id, {
-                                                                            seconds: timeStored(
-                                                                                number(event.target.value),
-                                                                                exercise,
-                                                                            ),
-                                                                        })
-                                                                    }
-                                                                />
-                                                            </label>
-                                                        )}
-                                                        {exercise?.distanced && (
-                                                            <label>
-                                                                <span className='set__cap'>{UNIT_LABEL[distanceUnit(exercise)]}</span>
-                                                                <input
-                                                                    type='number'
-                                                                    inputMode='decimal'
-                                                                    min={0}
-                                                                    step='any'
-                                                                    value={distanceShown(set.distance, exercise) || ''}
-                                                                    onChange={(event) =>
-                                                                        sets.patch(set.id, {
-                                                                            distance: distanceStored(
-                                                                                number(event.target.value),
-                                                                                exercise,
-                                                                            ),
-                                                                        })
-                                                                    }
-                                                                />
-                                                            </label>
-                                                        )}
-                                                        {weighted && (
-                                                            <>
-                                                                <label>
-                                                                    <span className='set__cap'>kg</span>
-                                                                    <input
-                                                                        type='number'
-                                                                        inputMode='decimal'
-                                                                        min={0}
-                                                                        step='any'
-                                                                        value={set.weight || ''}
-                                                                        onChange={(event) =>
-                                                                            sets.patch(set.id, {
-                                                                                weight: number(event.target.value),
-                                                                            })
-                                                                        }
-                                                                    />
-                                                                </label>
-                                                                {logged.length > 1 && !set.disabled && !set.done && (
-                                                                    <button
-                                                                        className='mini'
-                                                                        title='This weight for all sets below'
-                                                                        onClick={() =>
-                                                                            carryWeight(logged, set, lastSets)
-                                                                        }
-                                                                    >
-                                                                        <Icon name='arrow-down' />
-                                                                    </button>
-                                                                )}
-                                                            </>
-                                                        )}
+                                                        <SetFields
+                                                            drop={dropOf.get(set.id)}
+                                                            exercise={exercise}
+                                                            set={set}
+                                                            weighted={weighted}
+                                                            onChange={(patch) => sets.patch(set.id, patch)}
+                                                        />
+                                                        {weighted &&
+                                                            logged.length > 1 &&
+                                                            !set.disabled &&
+                                                            !set.done &&
+                                                            !dropOf.has(set.id) && (
+                                                                <button
+                                                                    className='mini'
+                                                                    title='This weight for all sets below'
+                                                                    onClick={() => carryWeight(logged, set, lastSets)}
+                                                                >
+                                                                    <Icon name='arrow-down' />
+                                                                </button>
+                                                            )}
                                                         <div className='set__actions'>
                                                             <button
                                                                 className={`mini ${set.kind ? 'mini--on' : ''}`}
@@ -673,22 +645,6 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
                                                             )}
                                                         </div>
                                                     </div>
-                                                    {ran && (
-                                                        <div className='set__times'>
-                                                            <span>
-                                                                Set {clock((set.ended_at ?? 0) - (set.started_at ?? 0))}
-                                                            </span>
-                                                            {Boolean(set.rest_started_at && set.rest_ended_at) && (
-                                                                <span>
-                                                                    Rest{' '}
-                                                                    {clock(
-                                                                        (set.rest_ended_at ?? 0) -
-                                                                            (set.rest_started_at ?? 0),
-                                                                    )}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    )}
                                                 </div>
                                             );
                                         })}

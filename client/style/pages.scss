@@ -86,6 +86,13 @@
         border-color: var(--accent);
     }
 
+    &__areas {
+        color: var(--accent);
+        font-size: 12px;
+        text-align: center;
+        text-transform: capitalize;
+    }
+
     &__counts {
         font-size: 12px;
         min-height: 1em;

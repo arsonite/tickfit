@@ -71,12 +71,12 @@
 
     // The line that has a set running, and the one the next set is likely in
     &--current {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 1px var(--accent);
+        border-color: var(--warning);
+        box-shadow: 0 0 0 1px var(--warning);
     }
 
     &--next {
-        border-color: var(--accent);
+        border-color: var(--warning);
         border-style: dashed;
     }
 
@@ -271,15 +271,21 @@
     border: 1px solid transparent;
     border-radius: var(--radius-md);
 
-    // The set that is running
+    // Done: green
+    &--done {
+        background: color-mix(in srgb, var(--accent) 12%, transparent);
+        border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+
+    // The set that is running: orange
     &--current {
-        background: var(--accent-glow);
-        border-color: var(--accent);
+        background: color-mix(in srgb, var(--warning) 18%, transparent);
+        border-color: var(--warning);
     }
 
     // The next set of the exercise (or superset) that is going on
     &--follow {
-        border: 1px dashed var(--accent);
+        border: 1px dashed var(--warning);
     }
 
     // What was done the last time, not editable
@@ -334,21 +340,22 @@
         }
     }
 
-    &__times {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 12px;
-
-        padding-left: 24px;
-
-        color: var(--text-tertiary);
-        font-size: 12px;
-        font-variant-numeric: tabular-nums;
-    }
-
     input:disabled {
         opacity: 0.55;
         cursor: not-allowed;
+    }
+
+    // The weight of a drop set is not typed: the field only says which drop it is
+    input.set__drop {
+        background: transparent;
+        cursor: default;
+        opacity: 0.6;
+
+        &::placeholder {
+            color: var(--text-tertiary);
+            font-size: 12px;
+            opacity: 1;
+        }
     }
 
     &--off input {
@@ -423,22 +430,27 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow);
 
-    // A set is running: green. Resting: the accent as a progress bar, red when it is over. No exercise going on: plain.
+    // A set is running: orange. Resting: red, a progress bar that fills up and gets stronger when the rest is over. No exercise going on: plain.
     &--set {
-        background: color-mix(in srgb, var(--accent) 22%, var(--bg-tertiary));
+        background: color-mix(in srgb, var(--warning) 20%, var(--bg-tertiary));
+        border-color: var(--warning);
+
+        .trainbar__big {
+            color: var(--warning);
+        }
     }
 
     &--rest {
-        background: color-mix(in srgb, var(--accent) 10%, var(--bg-tertiary));
-    }
-
-    &--over {
-        background: color-mix(in srgb, var(--danger) 22%, var(--bg-tertiary));
+        background: color-mix(in srgb, var(--danger) 10%, var(--bg-tertiary));
         border-color: var(--danger);
 
         .trainbar__big {
             color: var(--danger);
         }
+    }
+
+    &--over {
+        background: color-mix(in srgb, var(--danger) 26%, var(--bg-tertiary));
     }
 
     &__top {
@@ -560,7 +572,7 @@
         display: block;
         height: 100%;
 
-        background: var(--accent);
+        background: var(--danger);
         transition: width 1s linear;
     }
 }
@@ -569,7 +581,9 @@
 .app .trainbar--full {
     position: fixed;
     top: 0;
-    inset: 0;
+    inset: 0 0 var(--keyboard, 0px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     z-index: 60;
     justify-content: space-between;
     gap: 16px;
@@ -582,15 +596,15 @@
     background: var(--bg-primary);
 
     &.trainbar--set {
-        background: color-mix(in srgb, var(--accent) 22%, var(--bg-primary));
+        background: color-mix(in srgb, var(--warning) 20%, var(--bg-primary));
     }
 
     &.trainbar--rest {
-        background: color-mix(in srgb, var(--accent) 10%, var(--bg-primary));
+        background: color-mix(in srgb, var(--danger) 10%, var(--bg-primary));
     }
 
     &.trainbar--over {
-        background: color-mix(in srgb, var(--danger) 22%, var(--bg-primary));
+        background: color-mix(in srgb, var(--danger) 26%, var(--bg-primary));
     }
 
     .trainbar__top {
@@ -598,12 +612,50 @@
         row-gap: 4px;
     }
 
-    .trainbar__what {
-        flex: 1 1 100%;
-        order: 3;
+    .trainbar__what--hidden {
+        display: none;
+    }
 
-        font-size: 18px;
-        white-space: normal;
+    // Previous, current and next set as text
+    .trainbar__trail {
+        display: grid;
+        gap: 4px;
+        flex: 0 0 auto;
+
+        div {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        small {
+            flex: 0 0 68px;
+
+            color: var(--text-secondary);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        span {
+            min-width: 0;
+            overflow: hidden;
+
+            font-size: 15px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        div:nth-child(2) span {
+            color: var(--warning);
+            font-weight: 600;
+        }
+
+        &--none span {
+            color: var(--text-tertiary);
+        }
     }
 
     .trainbar__clock {
@@ -637,7 +689,48 @@
         font-size: 20px;
     }
 
+    // The fields of the set that is going on (and of the one before it during the rest), big enough for a thumb
+    .trainbar__fields {
+        display: flex;
+        flex: 0 0 auto;
+        flex-direction: column;
+        gap: 12px;
+        align-self: stretch;
+
+        small {
+            display: block;
+            margin-bottom: 2px;
+
+            color: var(--text-secondary);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .set {
+            margin: 0;
+            padding: 0;
+        }
+
+        .set__cap {
+            font-size: 12px;
+        }
+
+        input {
+            height: 44px;
+
+            font-size: 18px;
+        }
+
+        label {
+            max-width: none;
+        }
+    }
+
     .trainbar__track {
+        position: fixed;
+        bottom: var(--keyboard, 0px);
         height: 10px;
     }
 }

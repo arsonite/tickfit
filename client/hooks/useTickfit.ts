@@ -101,6 +101,8 @@ const useTickfit = ({ error: toastError, info, success }: iUseTeaToastReturn, st
         mode: 'auto',
         collections: COLLECTIONS,
         version: META_VERSION,
+        // An app update that adds a field changes the hash of every untouched row, that is not an edit and must not overwrite the server
+        trustStamps: true,
         storedMeta: stored.sync,
         tracked: [
             { collection: exerciseCollection, items: exercises.rows },
@@ -253,7 +255,7 @@ const useTickfit = ({ error: toastError, info, success }: iUseTeaToastReturn, st
                 return { id, slots: lines };
             }
             const { id: _id, ...fields } = old; // eslint-disable-line @typescript-eslint/no-unused-vars
-            const copy = workouts.add({ ...fields, archived: false, family: familyOf(old), version: (old.version || 1) + 1 });
+            const copy = workouts.add({ ...fields, archived: false, family: familyOf(old), version: Math.max(...workouts.current().filter((workout) => familyOf(workout) === familyOf(old)).map((workout) => workout.version || 1)) + 1 });
             workouts.patch(old.id, { archived: true, family: familyOf(old) });
 
             const own = slots.current().filter((slot) => slot.workout === id);

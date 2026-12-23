@@ -21,6 +21,7 @@ import { useState } from 'react';
 // TeaType
 import { TeaAutocomplete, TeaButton, TeaModal, TeaSelect, useConfirm } from '@teatype/components';
 import { Icon } from '@/components/Icon';
+import { WeekSummary } from '@/components/WeekSummary';
 import { usePointerDrag } from '@teatype/hooks/usePointerDrag';
 
 // Hooks
@@ -311,6 +312,8 @@ export const WeekView = ({ data, onNavigate, onOpen, showLastWeek }: iWeekViewPr
                     );
                 })}
             </div>
+
+            <WeekSummary data={data} monday={monday} />
 
             {!data.workouts.rows.length && (
                 <div className='empty'>

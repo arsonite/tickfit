@@ -19,6 +19,7 @@ from teatype.db.hsdb.core.HSDBRawFileType import image_jpeg, image_png
 # One movement, e.g. "Dumbbell Preacher Curl"
 class Exercise(HSDBModel):
     rev           = HSDBAttribute(int, description='Save timestamp (ms) of the last write by a client, set by the sync')
+    areas         = HSDBAttribute(str, description='Muscles it works, main one first, comma separated, e.g. "chest, triceps"')
     archived      = HSDBAttribute(bool, description='Put away: kept for what was logged with it, not offered for new workout lines')
     category      = HSDBAttribute(str, description='Free text the exercises are filtered by, e.g. "pull"')
     distance_unit = HSDBAttribute(str, description='Distance is entered in meters or km, it is kept in km')

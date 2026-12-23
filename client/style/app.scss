@@ -32,11 +32,11 @@
         flex: 1;
 
         min-width: 0;
-        padding: 24px 28px 48px;
+        padding: 24px 28px calc(48px + var(--keyboard, 0px));
     }
 
     &--mobile > main {
-        padding: calc(16px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(54px + env(safe-area-inset-left));
+        padding: calc(16px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom) + var(--keyboard, 0px)) calc(54px + env(safe-area-inset-left));
 
         .trainbar {
             top: -16px;

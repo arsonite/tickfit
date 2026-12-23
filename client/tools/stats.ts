@@ -16,6 +16,7 @@
  */
 
 // Utility
+import { areasOf } from '@/tools/areas';
 import { addDays, calendarWeek, mondayOf, today as todayISO } from '@/tools/dates';
 import { distanceUnit, familyOf, mainUnit, timeUnit, valueOf } from '@/tools/training';
 
@@ -28,6 +29,8 @@ import type { iEntry, iExercise, iPlan, iPlanDay, iSession, iSet, iSlot, iWorkou
  * - The exercise of a set is the one that was chosen (entry.chosen), so an alternative counts for itself.
  * - Sets, reps and training volume (kg x reps, only exercises counted in reps with a weight) include normal sets, drop
  *   sets and partials. Assisted sets (A) are left out of volume: their weight is help, not load.
+ * - Working sets are the sets that are not in the warm-up block (the lines marked warm-up). Sets per area count those, for
+ *   every area an exercise has.
  * - Records (PRs) only come from normal sets and drop sets. Partials are a shorter range, assisted sets are eased.
  *   A drop set is a full set at its own weight, so it may set a record (it can never be the heaviest of its session).
  * - The estimated 1RM (Epley) is only taken from sets up to 12 reps, the formula is not meant for more.
@@ -68,6 +71,7 @@ interface iLog {
     set: iSet;
     value: number; // In the main unit of the exercise: reps, else time, else distance
     volume: number;
+    warmup: boolean; // Of the warm-up block
     weight: number;
 }
 
@@ -78,6 +82,7 @@ interface iStatsContext {
 }
 
 interface iWeek {
+    areas: Record<string, number>; // Working sets per muscle area
     key: string; // The Monday
     label: string; // 2026 KW47
     minutes: number | null; // null: none of the sessions has times
@@ -86,6 +91,7 @@ interface iWeek {
     sets: number;
     timed: number; // Sessions that have times
     volume: number;
+    working: number; // Sets that are not warm-ups
 }
 
 type tRecordKind = 'e1rm' | 'value' | 'volume' | 'weight';
@@ -253,6 +259,7 @@ const buildStats = (input: iStatsInput, range: iRange = {}): iStatsContext => {
             set,
             value,
             volume: isWeightedReps(exercise) && kind !== 'A' ? value * weight : 0,
+            warmup: Boolean(main?.warmup),
             weight,
         });
     }
@@ -282,7 +289,7 @@ const weeklyStats = ({ logs, sessions }: iStatsContext): iWeek[] => {
     const week = (date: string): iWeek => {
         const key = mondayOf(date);
         if (!weeks.has(key)) {
-            weeks.set(key, { key, label: weekLabel(key), minutes: null, reps: 0, sessions: 0, sets: 0, timed: 0, volume: 0 });
+            weeks.set(key, { areas: {}, key, label: weekLabel(key), minutes: null, reps: 0, sessions: 0, sets: 0, timed: 0, volume: 0, working: 0 });
         }
         return weeks.get(key) as iWeek;
     };
@@ -305,8 +312,18 @@ const weeklyStats = ({ logs, sessions }: iStatsContext): iWeek[] => {
         row.sets += 1;
         row.reps += mainUnit(log.exercise) === 'reps' ? log.value : 0;
         row.volume += log.volume;
+        if (!log.warmup) {
+            row.working += 1;
+            areasOf(log.exercise).forEach((area) => (row.areas[area] = (row.areas[area] ?? 0) + 1));
+        }
     }
     return [...weeks.values()].sort((a, b) => a.key.localeCompare(b.key));
+};
+
+/** One calendar week, zeros when nothing was trained */
+const weekStats = (input: iStatsInput, monday: string): iWeek => {
+    const found = weeklyStats(buildStats(input, { from: monday, to: addDays(monday, 6) })).find((week) => week.key === monday);
+    return found ?? { areas: {}, key: monday, label: weekLabel(monday), minutes: null, reps: 0, sessions: 0, sets: 0, timed: 0, volume: 0, working: 0 };
 };
 
 /** The change to the week before, null where one of the two is unknown */
@@ -521,4 +538,4 @@ const planStats = ({ input, logs, sessions }: iStatsContext): iPlanStats[] => {
 };
 
 export type { iExerciseDetail, iExerciseSession, iExerciseTotals, iLog, iPlanStats, iPoint, iPREvent, iPRBoard, iRange, iRecord, iStatsContext, iStatsInput, iWeek, tRangeKind, tRecordKind };
-export { buildStats, delta, epley, exerciseDetail, exerciseTotals, formatMinutes, formatNumber, formatSet, inRange, personalRecords, planStats, rangeOf, unitOf, weeklyStats };
+export { buildStats, delta, epley, exerciseDetail, exerciseTotals, formatMinutes, formatNumber, formatSet, inRange, personalRecords, planStats, rangeOf, unitOf, weeklyStats, weekStats };
