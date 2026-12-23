@@ -153,7 +153,8 @@ export const SessionView = ({ autoStart, data, defaultRest, sessionId, vibrate, 
         sets.addMany(
             created.flatMap((entry) => {
                 const old = lastRunOf(data.slotById.get(entry.chosen)?.exercise)?.sets ?? [];
-                const count = Math.max(old.length, data.slotById.get(entry.slot)?.sets ?? 1);
+                // The workout says how many, the last time only gives the weights
+                const count = data.slotById.get(entry.slot)?.sets || old.length || 1;
                 return Array.from({ length: count }, (_, position) => ({
                     disabled: false,
                     done: false,
